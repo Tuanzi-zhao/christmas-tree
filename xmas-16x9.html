@@ -44,6 +44,10 @@
     return gunzip(toBytes(list.join('')));
   }).then(function (buf) {
     var html = new TextDecoder('utf-8').decode(new Uint8Array(buf));
+    var PATCH = [['var T_ORN = 9.7, ORN_GAP = 0.11;', 'var T_ORN = 9.6, ORN_GAP = 0.017;']];
+    for (var p = 0; p < PATCH.length; p++) {
+      if (html.indexOf(PATCH[p][0]) >= 0) html = html.replace(PATCH[p][0], PATCH[p][1]);
+    }
     var boot = document.getElementById('boot');
     if (boot) boot.remove();
     document.open();
