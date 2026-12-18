@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Merry Christmas · 粒子光效</title>
+<style>
+  html,body{margin:0;height:100%;background:#01030a;overflow:hidden}
+  #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#01030a;color:#b9e6ff;font:14px/1.6 -apple-system,PingFang SC,Microsoft YaHei,sans-serif;z-index:9}
+  #boot .r{width:42px;height:42px;border-radius:50%;border:2px solid rgba(185,230,255,.18);border-top-color:#7fe0c8;animation:s 1s linear infinite;margin-bottom:14px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  #boot .e{color:#ff9a9a;max-width:80vw;text-align:center;margin-top:10px;display:none;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="boot"><div class="r"></div><div>正在加载…</div><div class="e" id="e"></div></div>
+<script>
+(function () {
+  var DATA = 'assets/xmas-particles.b64';
+  function fail(m) {
+    document.querySelector('#boot .r').style.display = 'none';
+    var e = document.getElementById('e');
+    e.style.display = 'block';
+    e.textContent = m;
+  }
+  function toBytes(b64) {
+    var s = b64.replace(/[^A-Za-z0-9+/=]/g, '');
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function gunzip(b) {
+    if (typeof DecompressionStream === 'undefined') {
+      return Promise.reject(new Error('浏览器版本过低，请用最新版 Chrome / Edge / Safari 打开'));
+    }
+    return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
+  fetch(DATA).then(function (r) {
+    if (!r.ok) throw new Error(DATA + ' HTTP ' + r.status);
+    return r.text();
+  }).then(function (txt) {
+    return gunzip(toBytes(txt));
+  }).then(function (buf) {
+    var html = new TextDecoder('utf-8').decode(new Uint8Array(buf));
+    var boot = document.getElementById('boot');
+    if (boot) boot.remove();
+    document.open();
+    document.write(html);
+    document.close();
+  }).catch(function (err) {
+    fail('加载失败：' + (err && err.message ? err.message : err) + '，请刷新重试');
+  });
+})();
+</script>
+</body>
+</html>
