@@ -16,7 +16,8 @@
 <div id="boot"><div class="r"></div><div>正在加载…</div><div class="e" id="e"></div></div>
 <script>
 (function () {
-  var PARTS = ['assets/xmas-particles.b64'];
+  var PARTS = ['assets/xmas-1.b64', 'assets/xmas-2.b64', 'assets/xmas-3.b64', 'assets/xmas-4.b64', 'assets/xmas-5.b64'];
+  var HEAD = 3454;
   function fail(m) {
     document.querySelector('#boot .r').style.display = 'none';
     var e = document.getElementById('e');
@@ -41,13 +42,10 @@
       return r.text();
     });
   })).then(function (list) {
-    return gunzip(toBytes(list.join('')));
+    var b64 = list[0].slice(0, HEAD) + list.slice(1).join('');
+    return gunzip(toBytes(b64));
   }).then(function (buf) {
     var html = new TextDecoder('utf-8').decode(new Uint8Array(buf));
-    var PATCH = [['var T_ORN = 9.7, ORN_GAP = 0.11;', 'var T_ORN = 9.6, ORN_GAP = 0.017;']];
-    for (var p = 0; p < PATCH.length; p++) {
-      if (html.indexOf(PATCH[p][0]) >= 0) html = html.replace(PATCH[p][0], PATCH[p][1]);
-    }
     var boot = document.getElementById('boot');
     if (boot) boot.remove();
     document.open();
