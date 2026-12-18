@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Christmas Tree v17.6</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#03060f;overflow:hidden}
+  #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#03060f;color:#bff0dc;font:14px/1.6 -apple-system,PingFang SC,Microsoft YaHei,sans-serif;z-index:9999}
+  #boot .ring{width:44px;height:44px;border-radius:50%;border:2px solid rgba(191,240,220,.18);border-top-color:#ffcf7a;animation:spin .9s linear infinite;margin-bottom:16px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #boot .tip{opacity:.75;letter-spacing:.05em}
+  #boot .pct{color:#ffcf7a;margin-top:6px}
+  #boot .err{color:#ff8f8f;max-width:80vw;text-align:center;margin-top:14px;display:none;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="boot">
+  <div class="ring"></div>
+  <div class="tip">正在加载圣诞树…</div>
+  <div class="pct" id="pct">0%</div>
+  <div class="err" id="err"></div>
+</div>
+<script>
+(function () {
+  var PARTS = ['assets/page.part1.b64', 'assets/page.part2.b64'];
+  var pctEl = document.getElementById('pct');
+  var errEl = document.getElementById('err');
+  function fail(msg) {
+    document.querySelector('#boot .ring').style.display = 'none';
+    document.querySelector('#boot .tip').textContent = '加载失败';
+    pctEl.style.display = 'none';
+    errEl.style.display = 'block';
+    errEl.textContent = msg;
+  }
+  function b64ToBytes(b64) {
+    var clean = b64.replace(/[^A-Za-z0-9+/=]/g, '');
+    var bin = atob(clean);
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function gunzip(bytes) {
+    if (typeof DecompressionStream === 'undefined') {
+      return Promise.reject(new Error('浏览器不支持 DecompressionStream，请用最新版 Chrome / Edge / Safari 打开'));
+    }
+    var ds = new DecompressionStream('gzip');
+    var stream = new Blob([bytes]).stream().pipeThrough(ds);
+    return new Response(stream).arrayBuffer();
+  }
+  var done = 0;
+  Promise.all(PARTS.map(function (url) {
+    return fetch(url, { cache: 'force-cache' }).then(function (r) {
+      if (!r.ok) throw new Error(url + ' HTTP ' + r.status);
+      return r.text().then(function (t) {
+        done++;
+        pctEl.textContent = Math.round(done / PARTS.length * 100) + '%';
+        return t;
+      });
+    });
+  })).then(function (chunks) {
+    pctEl.textContent = '解压中…';
+    return gunzip(b64ToBytes(chunks.join('')));
+  }).then(function (buf) {
+    var html = new TextDecoder('utf-8').decode(new Uint8Array(buf));
+    var boot = document.getElementById('boot');
+    if (boot) boot.parentNode.removeChild(boot);
+    document.open();
+    document.write(html);
+    document.close();
+  }).catch(function (e) {
+    fail('资源加载失败：' + (e && e.message ? e.message : e) + '，请刷新重试');
+  });
+})();
+</script>
+</body>
+</html>
