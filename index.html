@@ -9,30 +9,50 @@
   #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#03060f;color:#bff0dc;font:14px/1.6 -apple-system,PingFang SC,Microsoft YaHei,sans-serif;z-index:9999}
   #boot .ring{width:44px;height:44px;border-radius:50%;border:2px solid rgba(191,240,220,.18);border-top-color:#ffcf7a;animation:spin .9s linear infinite;margin-bottom:16px}
   @keyframes spin{to{transform:rotate(360deg)}}
-  #boot .tip{opacity:.75;letter-spacing:.05em}
-  #boot .pct{color:#ffcf7a;margin-top:6px}
+  #boot .tip{opacity:.85;letter-spacing:.05em}
+  #boot .sub{opacity:.55;font-size:12px;margin-top:8px;min-height:16px;text-align:center;max-width:82vw}
+  #boot .skip{margin-top:18px;padding:7px 16px;border:1px solid rgba(255,207,122,.45);border-radius:999px;color:#ffcf7a;font-size:12px;cursor:pointer;display:none;background:rgba(255,207,122,.06)}
   #boot .err{color:#ff8f8f;max-width:80vw;text-align:center;margin-top:14px;display:none;white-space:pre-wrap}
 </style>
 </head>
 <body>
 <div id="boot">
   <div class="ring"></div>
-  <div class="tip">正在加载圣诞树…</div>
-  <div class="pct" id="pct">0%</div>
+  <div class="tip" id="tip">正在加载圣诞树…</div>
+  <div class="sub" id="sub"></div>
+  <div class="skip" id="skip">跳过手部识别，直接看动画</div>
   <div class="err" id="err"></div>
 </div>
 <script>
 (function () {
   var PARTS = ['assets/page.part1.b64', 'assets/page.part2.b64'];
-  var pctEl = document.getElementById('pct');
+  var tipEl = document.getElementById('tip');
+  var subEl = document.getElementById('sub');
+  var skipEl = document.getElementById('skip');
   var errEl = document.getElementById('err');
+
+  var pageChunks = null, modelBytes = null, pageReady = false, modelDone = false, wrote = false;
+
+  // 手部识别模型（MediaPipe hand_landmarker float16，7.8MB）多源竞速拉取
+  var MODEL_SIZE = 7819105;
+  var MODEL_KEY = 'https://xmas-cache.local/hand_landmarker.task';
+  var SOURCES = [
+    'https://fastly.jsdelivr.net/npm/ptmaker-vision-models@1.1.0/hand_landmarker.task',
+    'https://gcore.jsdelivr.net/npm/ptmaker-vision-models@1.1.0/hand_landmarker.task',
+    'https://unpkg.com/ptmaker-vision-models@1.1.0/hand_landmarker.task',
+    'https://media.githubusercontent.com/media/X5464/ml-sign-lang/main/pretrained/hand_landmarker.task'
+  ];
+
   function fail(msg) {
     document.querySelector('#boot .ring').style.display = 'none';
-    document.querySelector('#boot .tip').textContent = '加载失败';
-    pctEl.style.display = 'none';
+    tipEl.textContent = '加载失败';
+    subEl.style.display = 'none';
+    skipEl.style.display = 'none';
     errEl.style.display = 'block';
     errEl.textContent = msg;
   }
+  function sub(t) { subEl.textContent = t || ''; }
+
   function b64ToBytes(b64) {
     var clean = b64.replace(/[^A-Za-z0-9+/=]/g, '');
     var bin = atob(clean);
@@ -40,37 +60,185 @@
     for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
   }
+  function bytesToB64(u8) {
+    var CH = 0x8000, out = '';
+    for (var i = 0; i < u8.length; i += CH) {
+      out += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+    }
+    return btoa(out);
+  }
   function gunzip(bytes) {
     if (typeof DecompressionStream === 'undefined') {
-      return Promise.reject(new Error('浏览器不支持 DecompressionStream，请用最新版 Chrome / Edge / Safari 打开'));
+      return Promise.reject(new Error('浏览器版本过低，请用最新版 Chrome / Edge / Safari 打开'));
     }
-    var ds = new DecompressionStream('gzip');
-    var stream = new Blob([bytes]).stream().pipeThrough(ds);
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     return new Response(stream).arrayBuffer();
   }
-  var done = 0;
-  Promise.all(PARTS.map(function (url) {
+
+  // ---------- 页面本体 ----------
+  var partsLoaded = 0;
+  var partsPromise = Promise.all(PARTS.map(function (url) {
     return fetch(url, { cache: 'force-cache' }).then(function (r) {
       if (!r.ok) throw new Error(url + ' HTTP ' + r.status);
       return r.text().then(function (t) {
-        done++;
-        pctEl.textContent = Math.round(done / PARTS.length * 100) + '%';
+        partsLoaded++;
+        sub('页面资源 ' + Math.round(partsLoaded / PARTS.length * 100) + '%');
         return t;
       });
     });
   })).then(function (chunks) {
-    pctEl.textContent = '解压中…';
-    return gunzip(b64ToBytes(chunks.join('')));
-  }).then(function (buf) {
-    var html = new TextDecoder('utf-8').decode(new Uint8Array(buf));
-    var boot = document.getElementById('boot');
-    if (boot) boot.parentNode.removeChild(boot);
-    document.open();
-    document.write(html);
-    document.close();
-  }).catch(function (e) {
-    fail('资源加载失败：' + (e && e.message ? e.message : e) + '，请刷新重试');
+    pageChunks = chunks.join('');
+    pageReady = true;
+    return true;
   });
+
+  // ---------- 模型：缓存优先 ----------
+  function fromCache() {
+    if (typeof caches === 'undefined') return Promise.resolve(null);
+    return caches.open('xmas-hand-v1').then(function (c) {
+      return c.match(MODEL_KEY);
+    }).then(function (r) {
+      if (!r) return null;
+      return r.arrayBuffer();
+    }).then(function (b) {
+      return b && b.byteLength > 1000000 ? new Uint8Array(b) : null;
+    }).catch(function () { return null; });
+  }
+  function saveCache(u8) {
+    if (typeof caches === 'undefined') return;
+    caches.open('xmas-hand-v1').then(function (c) {
+      c.put(MODEL_KEY, new Response(u8.slice(0)));
+    }).catch(function () {});
+  }
+
+  // 探测：各源各拉 256KB，谁先到用谁
+  function probe(url) {
+    return new Promise(function (resolve) {
+      var ac = new AbortController();
+      var t = setTimeout(function () { try { ac.abort(); } catch (e) {} resolve(null); }, 7000);
+      var t0 = performance.now();
+      fetch(url, { headers: { Range: 'bytes=0-262143' }, signal: ac.signal, cache: 'no-store' })
+        .then(function (r) {
+          if (!r.ok && r.status !== 206) throw new Error('HTTP ' + r.status);
+          return r.arrayBuffer().then(function (b) {
+            clearTimeout(t);
+            resolve({ url: url, ms: performance.now() - t0, first: new Uint8Array(b), full: r.status === 200 });
+          });
+        })
+        .catch(function () { clearTimeout(t); resolve(null); });
+    });
+  }
+
+  function downloadRest(url, have, onProgress) {
+    var from = have.byteLength;
+    var ac = new AbortController();
+    var total = new Uint8Array(MODEL_SIZE);
+    total.set(have, 0);
+    var watchdog = setTimeout(function () { try { ac.abort(); } catch (e) {} }, 30000);
+    return fetch(url, { headers: { Range: 'bytes=' + from + '-' }, signal: ac.signal, cache: 'no-store' })
+      .then(function (r) {
+        if (r.status === 200) {
+          return r.arrayBuffer().then(function (b) {
+            clearTimeout(watchdog);
+            var u8 = new Uint8Array(b);
+            if (u8.byteLength < 1000000) throw new Error('size');
+            return u8;
+          });
+        }
+        if (!r.ok && r.status !== 206) throw new Error('HTTP ' + r.status);
+        var reader = r.body.getReader();
+        var off = from;
+        function pump() {
+          return reader.read().then(function (res) {
+            if (res.done) { clearTimeout(watchdog); return total.subarray(0, off); }
+            var chunk = res.value;
+            total.set(chunk, off);
+            off += chunk.byteLength;
+            clearTimeout(watchdog);
+            watchdog = setTimeout(function () { try { ac.abort(); } catch (e) {} }, 30000);
+            onProgress(Math.min(1, off / MODEL_SIZE));
+            return pump();
+          });
+        }
+        return pump();
+      })
+      .then(function (u8) { clearTimeout(watchdog); return u8; });
+  }
+
+  function acquireModel() {
+    return fromCache().then(function (cached) {
+      if (cached) { sub('手部识别模型：已缓存'); return cached; }
+      sub('正在寻找最快的模型节点…');
+      return Promise.all(SOURCES.map(probe)).then(function (res) {
+        var ok = res.filter(Boolean).sort(function (a, b) { return a.ms - b.ms; });
+        if (!ok.length) throw new Error('no-source');
+        var chain = ok;
+        function tryNext(i) {
+          if (i >= chain.length) throw new Error('all-failed');
+          var picked = chain[i];
+          if (picked.full && picked.first.byteLength > 1000000) return picked.first;
+          var have = picked.first.byteLength > 7000000 ? picked.first : picked.first.subarray(0, 262144);
+          sub('手部识别模型 ' + Math.round(have.byteLength / MODEL_SIZE * 100) + '%');
+          return downloadRest(picked.url, have, function (p) {
+            sub('手部识别模型 ' + Math.round(p * 100) + '%');
+          }).catch(function (e) {
+            console.warn('model source failed', picked.url, e);
+            return tryNext(i + 1);
+          });
+        }
+        return tryNext(0);
+      });
+    }).then(function (u8) {
+      if (!u8 || u8.byteLength < 1000000) throw new Error('bad-model');
+      if (u8.byteLength > MODEL_SIZE) u8 = u8.subarray(0, MODEL_SIZE);
+      saveCache(u8);
+      return u8;
+    });
+  }
+
+  function writePage() {
+    if (wrote) return;
+    wrote = true;
+    gunzip(b64ToBytes(pageChunks)).then(function (buf) {
+      var html = new TextDecoder('utf-8').decode(new Uint8Array(buf));
+      var boot = document.getElementById('boot');
+      if (boot && boot.parentNode) boot.parentNode.removeChild(boot);
+      document.open();
+      document.write(html);
+      document.close();
+    }).catch(function (e) {
+      wrote = false;
+      fail('页面解压失败：' + (e && e.message ? e.message : e) + '，请刷新重试');
+    });
+  }
+
+  var skipped = false;
+  function maybeWrite() {
+    if (pageReady && (modelDone || skipped)) writePage();
+  }
+  skipEl.addEventListener('click', function () {
+    skipped = true; modelDone = true;
+    sub('已跳过手部识别，摄像头预览可用但不可手势控制');
+    maybeWrite();
+  });
+
+  partsPromise.catch(function (e) { fail('页面资源加载失败：' + (e && e.message ? e.message : e) + '，请刷新重试'); });
+
+  acquireModel().then(function (u8) {
+    modelBytes = u8;
+    window.__HAND_MODEL_B64__ = bytesToB64(u8);
+    modelDone = true;
+    sub('准备就绪');
+    maybeWrite();
+  }).catch(function (e) {
+    console.warn('model not available', e);
+    modelDone = true;
+    sub('手部识别模型未取到，将只显示摄像头预览');
+    maybeWrite();
+  });
+
+  setTimeout(function () { if (!pageReady) skipEl.style.display = 'inline-block'; }, 6000);
+  setTimeout(function () { if (!wrote) skipEl.style.display = 'inline-block'; }, 12000);
 })();
 </script>
 </body>
