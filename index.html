@@ -25,7 +25,7 @@
 </div>
 <script>
 (function () {
-  var PARTS = ['assets/v27.1.b64', 'assets/v27.2.b64', 'assets/v27.3.b64'];
+  var PARTS = ['assets/v28.1.b64', 'assets/v28.2.b64', 'assets/v28.3.b64'];
   var tipEl = document.getElementById('tip');
   var subEl = document.getElementById('sub');
   var skipEl = document.getElementById('skip');
@@ -206,6 +206,11 @@
       document.open();
       document.write(html);
       document.close();
+      try {
+        var fx = document.createElement('script');
+        fx.src = 'assets/v28-fx.js';
+        (document.head || document.body).appendChild(fx);
+      } catch (e) {}
     }).catch(function (e) {
       wrote = false;
       fail('页面解压失败：' + (e && e.message ? e.message : e) + '，请刷新重试');
