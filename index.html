@@ -25,7 +25,7 @@
 </div>
 <script>
 (function () {
-  var PARTS = ['assets/page.part1.b64', 'assets/page.part2.b64'];
+  var PARTS = ['assets/page.part1.b64?v=4', 'assets/page.part2.b64?v=4', 'assets/page.part3.b64?v=4'];
   var tipEl = document.getElementById('tip');
   var subEl = document.getElementById('sub');
   var skipEl = document.getElementById('skip');
@@ -78,7 +78,7 @@
   // ---------- 页面本体 ----------
   var partsLoaded = 0;
   var partsPromise = Promise.all(PARTS.map(function (url) {
-    return fetch(url, { cache: 'force-cache' }).then(function (r) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
       if (!r.ok) throw new Error(url + ' HTTP ' + r.status);
       return r.text().then(function (t) {
         partsLoaded++;
