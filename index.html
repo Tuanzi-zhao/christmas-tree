@@ -89,6 +89,7 @@
   })).then(function (chunks) {
     pageChunks = chunks.join('');
     pageReady = true;
+    maybeWrite();
     return true;
   });
 
