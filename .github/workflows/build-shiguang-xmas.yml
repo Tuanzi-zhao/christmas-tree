@@ -1,0 +1,37 @@
+name: build-shiguang-xmas
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-shiguang-xmas.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+      - name: build page from skill release
+        run: |
+          set -euo pipefail
+          curl -sSL -o /tmp/tree.zip https://github.com/Iris-change/shiguang-christmas-tree/releases/latest/download/shiguang-christmas-tree.zip
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/tree.zip -d /tmp/src
+          APP=$(find /tmp/src -type d -path '*assets/app' | head -1)
+          echo "APP=$APP"
+          test -n "$APP"
+          rm -rf shiguang-xmas && mkdir -p shiguang-xmas
+          cp -a "$APP"/. shiguang-xmas/
+          sed -i 's#href="/christmas.css"#href="./christmas.css"#; s#"three":"/vendor/#"three":"./vendor/#; s#"three/addons/":"/vendor/#"three/addons/":"./vendor/#; s#src="/app.bundle.js"#src="./app.bundle.js"#' shiguang-xmas/index.html
+          grep -o './vendor/three/build/three.module.js' shiguang-xmas/index.html
+          ls shiguang-xmas | head
+      - name: commit to gh-pages
+        run: |
+          set -euo pipefail
+          git config user.name "xmas-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add shiguang-xmas
+          if git diff --cached --quiet; then echo "no changes"; else git commit -m "publish shiguang xmas tree"; git push origin HEAD:gh-pages; fi
