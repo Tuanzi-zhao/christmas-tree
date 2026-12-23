@@ -10,40 +10,15 @@
   var THEME=qs.get('theme')||lsGet('xmas-theme')||'ice';
   if(qs.get('theme')) lsSet('xmas-theme',THEME);
   var CFG={theme:THEME,defaultShape:'tree',lighting:{photoCount:7},photos:[]};
-  var MIRROR='https://cdn.jsdelivr.net/gh/Tuanzi-zhao/christmas-tree@gh-pages';
-  function mirrorOf(u){
-    var s=(typeof u==='string')?u:(u&&u.url)||'';
-    var i=s.indexOf('/vendor/mediapipe/');
-    if(i>-1) return MIRROR+s.slice(i);
-    i=s.indexOf('/public/models/');
-    if(i>-1) return MIRROR+s.slice(i);
-    return null;
-  }
+  var CFGURL='custom-config.json';
   var of=window.fetch;
-  function loadWithMirror(u,o){
-    var m=mirrorOf(u);
-    if(!m) return of.apply(window,arguments);
-    try{
-      return of(m,o).then(function(r){ if(r&&r.ok) return r; return of(u,o); },function(){ return of(u,o); });
-    }catch(e){ return of(u,o); }
-  }
   window.fetch=function(u,o){
     var s=(typeof u==='string')?u:(u&&u.url)||'';
-    if(s.indexOf('custom-config.json')>-1){
+    if(s.indexOf(CFGURL)>-1){
       return Promise.resolve(new Response(JSON.stringify(CFG),{status:200,headers:{'Content-Type':'application/json'}}));
     }
-    if(mirrorOf(u)) return loadWithMirror(u,o);
     return of.apply(this,arguments);
   };
-  try{
-    var xo=XMLHttpRequest.prototype.open;
-    XMLHttpRequest.prototype.open=function(method,url){
-      var mm=mirrorOf(url);
-      var args=[].slice.call(arguments);
-      if(mm){ args[1]=mm; return xo.apply(this,args); }
-      return xo.apply(this,args);
-    };
-  }catch(e){}
 
   function injectUpload(){
     var drawer=document.getElementById('settings-drawer');
@@ -173,39 +148,45 @@
   function prefetch(){
     if(prefetching||doneBytes) return;
     prefetching=true;
-    var total={v:0}, got={v:0}, left=PRE.length;
+    var total={v:PRE.reduce(function(a,b){return a+b[1];},0)}, got={v:0};
     barSet(0,'正在下载手势模型 0%');
     function tick(){
       var f=total.v?Math.min(1,got.v/total.v):0;
       barSet(f,'正在下载手势模型 '+Math.round(f*100)+'%  '+(Math.round(got.v/1048576*10)/10)+'/'+(Math.round(total.v/1048576*10)/10)+'MB');
     }
     function finish(){
-      if(--left>0) return;
       doneBytes=1; barSet(1,'手势模型已就绪'); setTimeout(barHide,900);
     }
     function fail(){
-      if(--left>0) return;
       barSet(0,'下载失败，点此重试');
       var t=document.getElementById('xmas-dl-txt');
       t.style.textDecoration='underline';
       t.addEventListener('click',function(){ prefetching=false; barHide(); prefetch(); });
     }
-    PRE.forEach(function(it){
+    var idx=0;
+    function step(){
+      if(idx>=PRE.length){ finish(); return; }
+      var it=PRE[idx++];
       var u=it[0], fsize=it[1];
+      var settled=false, stall=null;
+      function ok(){ if(settled) return; settled=true; clearTimeout(stall); step(); }
+      function bad(){ if(settled) return; settled=true; clearTimeout(stall); fail(); }
+      function arm(){ clearTimeout(stall); stall=setTimeout(ok,10000); }
+      arm();
       fetch(u,{cache:'default'}).then(function(r){
         if(!r.ok) throw new Error('bad');
-        total.v+=fsize;
-        if(!r.body||!r.body.getReader){ return r.arrayBuffer().then(function(bf){ got.v+=bf.byteLength; tick(); }); }
+        if(!r.body||!r.body.getReader){ return r.arrayBuffer().then(function(bf){ got.v+=Math.min(fsize,bf.byteLength); tick(); ok(); }); }
         var rd=r.body.getReader();
         function pump(){
           return rd.read().then(function(res){
-            if(res.done){ tick(); return; }
-            got.v+=res.value.byteLength; tick(); return pump();
+            if(res.done){ tick(); ok(); return; }
+            got.v+=res.value.byteLength; tick(); arm(); return pump();
           });
         }
         return pump();
-      }).then(finish,fail);
-    });
+      }).then(function(){},bad);
+    }
+    step();
   }
   document.addEventListener('click',function(e){
     var b=e.target&&e.target.closest?e.target.closest('#start'):null;
