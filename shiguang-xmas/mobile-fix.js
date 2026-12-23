@@ -215,11 +215,14 @@
     if(b) prefetch();
   },true);
 
+  var selfQ=false;
   function setQuality(v){
     var q=document.getElementById('quality');
     if(q&&q.value!==v){
       q.value=v;
+      selfQ=true;
       q.dispatchEvent(new Event('change',{bubbles:true}));
+      selfQ=false;
       return true;
     }
     return false;
@@ -232,6 +235,10 @@
     setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); },4200);
   }
 
+  document.addEventListener('change',function(e){
+    if(e.target&&e.target.id==='quality'&&!selfQ) savedQuality=null;
+  },true);
+
   var camSeen=false, savedQuality=null;
   function watchCamera(){
     var v=document.getElementById('video');
@@ -243,16 +250,15 @@
       if(q&&q.value!=='low'){
         savedQuality=q.value;
         setTimeout(function(){
-          if(setQuality('low')) toast('手势模式已切「流畅画质」省内存，关摄像头后自动恢复');
+          if(setQuality('low')) toast('手势模式已切「流畅画质」省内存，可手动改回精细；关摄像头后自动恢复');
         },600);
       }
     }else if(!on&&camSeen){
       camSeen=false;
       ssSet('xmas-gesture-on','0');
-      if(savedQuality){
-        setQuality(savedQuality);
-        savedQuality=null;
-      }
+      var cq=document.getElementById('quality');
+      if(savedQuality&&cq&&cq.value==='low') setQuality(savedQuality);
+      savedQuality=null;
     }
   }
 
