@@ -1,5 +1,7 @@
 (function(){
-  var THEME='ice';
+  var qs=new URLSearchParams(location.search);
+  var THEME=qs.get('theme')||localStorage.getItem('xmas-theme')||'ice';
+  if(qs.get('theme')) localStorage.setItem('xmas-theme',THEME);
   var CFG={theme:THEME,defaultShape:'tree',lighting:{photoCount:7},photos:[]};
   var of=window.fetch;
   window.fetch=function(u,o){
@@ -10,6 +12,28 @@
     return of.apply(this,arguments);
   };
 
+  var THEMES=[['classic','经典松绿'],['ice','冰雪星蓝'],['rose','樱花粉金'],['champagne','鎏金星夜']];
+  function injectThemePicker(){
+    var drawer=document.getElementById('settings-drawer');
+    if(!drawer||drawer.querySelector('.xmas-themes')) return;
+    var box=document.createElement('div'); box.className='xmas-themes';
+    var ttl=document.createElement('div'); ttl.className='xmas-themes-ttl'; ttl.textContent='配色主题';
+    var row=document.createElement('div'); row.className='xmas-themes-row';
+    THEMES.forEach(function(it){
+      var btn=document.createElement('button');
+      btn.type='button'; btn.textContent=it[1];
+      if(it[0]===THEME) btn.className='on';
+      btn.addEventListener('click',function(e){
+        e.stopPropagation();
+        localStorage.setItem('xmas-theme',it[0]);
+        location.reload();
+      });
+      row.appendChild(btn);
+    });
+    box.appendChild(ttl); box.appendChild(row);
+    var anchor=drawer.querySelector('.upload-in-drawer');
+    if(anchor&&anchor.nextSibling) drawer.insertBefore(box,anchor.nextSibling); else drawer.appendChild(box);
+  }
   function injectUpload(){
     var drawer=document.getElementById('settings-drawer');
     var input=document.getElementById('photos');
@@ -49,8 +73,8 @@
   }
   var tries=0;
   var t=setInterval(function(){
-    injectUpload(); ensureHint(); showAllPhotos();
+    injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos();
     if(++tries>1500) clearInterval(t);
   },400);
-  document.addEventListener('DOMContentLoaded',function(){injectUpload();ensureHint();});
+  document.addEventListener('DOMContentLoaded',function(){injectUpload();injectThemePicker();ensureHint();});
 })();
