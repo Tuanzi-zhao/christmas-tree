@@ -1,7 +1,9 @@
 (function(){
   var qs=new URLSearchParams(location.search);
-  var THEME=qs.get('theme')||localStorage.getItem('xmas-theme')||'ice';
-  if(qs.get('theme')) localStorage.setItem('xmas-theme',THEME);
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  var THEME=qs.get('theme')||lsGet('xmas-theme')||'ice';
+  if(qs.get('theme')) lsSet('xmas-theme',THEME);
   var CFG={theme:THEME,defaultShape:'tree',lighting:{photoCount:7},photos:[]};
   var of=window.fetch;
   window.fetch=function(u,o){
@@ -13,6 +15,12 @@
   };
 
   var THEMES=[['classic','经典松绿'],['ice','冰雪星蓝'],['rose','樱花粉金'],['champagne','鎏金星夜']];
+  function applyTheme(key){
+    lsSet('xmas-theme',key);
+    var u=new URL(location.href);
+    u.searchParams.set('theme',key);
+    location.replace(u.toString());
+  }
   function injectThemePicker(){
     var drawer=document.getElementById('settings-drawer');
     if(!drawer||drawer.querySelector('.xmas-themes')) return;
@@ -23,11 +31,14 @@
       var btn=document.createElement('button');
       btn.type='button'; btn.textContent=it[1];
       if(it[0]===THEME) btn.className='on';
-      btn.addEventListener('click',function(e){
-        e.stopPropagation();
-        localStorage.setItem('xmas-theme',it[0]);
-        location.reload();
-      });
+      var lock=0;
+      var go=function(e){
+        if(e){ e.preventDefault(); e.stopPropagation(); }
+        var now=Date.now(); if(now-lock<600) return; lock=now;
+        applyTheme(it[0]);
+      };
+      btn.addEventListener('click',go);
+      btn.addEventListener('touchend',go,{passive:false});
       row.appendChild(btn);
     });
     box.appendChild(ttl); box.appendChild(row);
