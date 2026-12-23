@@ -5,14 +5,41 @@
   var THEME=qs.get('theme')||lsGet('xmas-theme')||'ice';
   if(qs.get('theme')) lsSet('xmas-theme',THEME);
   var CFG={theme:THEME,defaultShape:'tree',lighting:{photoCount:7},photos:[]};
+  // 国内加速：手势运行库 wasm 与手部模型改走 jsDelivr 镜像，失败自动回源
+  var MIRROR='https://cdn.jsdelivr.net/gh/Tuanzi-zhao/christmas-tree@gh-pages';
+  function mirrorOf(u){
+    var s=(typeof u==='string')?u:(u&&u.url)||'';
+    var i=s.indexOf('/vendor/mediapipe/');
+    if(i>-1) return MIRROR+s.slice(i);
+    i=s.indexOf('/public/models/');
+    if(i>-1) return MIRROR+s.slice(i);
+    return null;
+  }
   var of=window.fetch;
+  function loadWithMirror(u,o){
+    var m=mirrorOf(u);
+    if(!m) return of.apply(window,arguments);
+    try{
+      return of(m,o).then(function(r){ if(r&&r.ok) return r; return of(u,o); },function(){ return of(u,o); });
+    }catch(e){ return of(u,o); }
+  }
   window.fetch=function(u,o){
     var s=(typeof u==='string')?u:(u&&u.url)||'';
     if(s.indexOf('custom-config.json')>-1){
       return Promise.resolve(new Response(JSON.stringify(CFG),{status:200,headers:{'Content-Type':'application/json'}}));
     }
+    if(mirrorOf(u)) return loadWithMirror(u,o);
     return of.apply(this,arguments);
   };
+  try{
+    var xo=XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open=function(method,url){
+      var mm=mirrorOf(url);
+      var args=[].slice.call(arguments);
+      if(mm){ args[1]=mm; }
+      return xo.apply(this,args);
+    };
+  }catch(e){}
 
   var THEMES=[['classic','经典松绿'],['ice','冰雪星蓝'],['rose','樱花粉金'],['champagne','鎏金星夜']];
   function applyTheme(key){
@@ -97,9 +124,25 @@
     st.textContent='@media (max-width:700px){#photo-shortcuts{display:none !important;}}';
     document.head.appendChild(st);
   }
+  var slowHinted=false;
+  function slowHint(){
+    if(slowHinted) return;
+    var all=document.querySelectorAll('div,span,p');
+    for(var i=0;i<all.length;i++){
+      var t=(all[i].textContent||'').trim();
+      if(t.length<40&&t.indexOf('正在加载本地手势模型')>-1){
+        slowHinted=true;
+        var tip=document.createElement('div');
+        tip.textContent='首次需下载约 22MB 模型，网络慢时可稍等，完成后会缓存';
+        tip.style.cssText='margin-top:6px;font-size:11px;line-height:1.5;color:rgba(233,225,205,.6)';
+        all[i].appendChild(tip);
+        return;
+      }
+    }
+  }
   var tries=0;
   var t=setInterval(function(){
-    ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos(); hideShortcuts();
+    ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos(); hideShortcuts(); if(tries>20) slowHint();
     if(++tries>1500) clearInterval(t);
   },300);
   function boot(){
