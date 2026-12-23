@@ -5,7 +5,6 @@
   var THEME=qs.get('theme')||lsGet('xmas-theme')||'ice';
   if(qs.get('theme')) lsSet('xmas-theme',THEME);
   var CFG={theme:THEME,defaultShape:'tree',lighting:{photoCount:7},photos:[]};
-  // 国内加速：手势运行库 wasm 与手部模型改走 jsDelivr 镜像，失败自动回源
   var MIRROR='https://cdn.jsdelivr.net/gh/Tuanzi-zhao/christmas-tree@gh-pages';
   function mirrorOf(u){
     var s=(typeof u==='string')?u:(u&&u.url)||'';
@@ -133,8 +132,24 @@
       if(t.length<40&&t.indexOf('正在加载本地手势模型')>-1){
         slowHinted=true;
         var tip=document.createElement('div');
-        tip.textContent='首次需下载约 22MB 模型，网络慢时可稍等，完成后会缓存';
         tip.style.cssText='margin-top:6px;font-size:11px;line-height:1.5;color:rgba(233,225,205,.6)';
+        tip.textContent='首次需下载约 22MB 手势模型，网络慢时可稍等，完成后会缓存';
+        var retry=document.createElement('span');
+        retry.textContent=' 重试';
+        retry.style.cssText='margin-left:6px;color:#f0d9a8;text-decoration:underline;cursor:pointer';
+        retry.addEventListener('click',function(e){ e.stopPropagation(); location.reload(); });
+        var skip=document.createElement('span');
+        skip.textContent='先不用手势';
+        skip.style.cssText='margin-left:10px;color:#f0d9a8;text-decoration:underline;cursor:pointer';
+        skip.addEventListener('click',function(e){
+          e.stopPropagation();
+          var cands=[].slice.call(document.querySelectorAll('button'));
+          var cam=null;
+          for(var k=0;k<cands.length;k++){ if(/关闭摄像头/.test(cands[k].textContent)){ cam=cands[k]; break; } }
+          if(cam) cam.click();
+          tip.parentNode&&tip.parentNode.removeChild(tip);
+        });
+        tip.appendChild(retry); tip.appendChild(skip);
         all[i].appendChild(tip);
         return;
       }
