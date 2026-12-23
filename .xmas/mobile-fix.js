@@ -82,10 +82,32 @@
     s.dispatchEvent(new Event('input',{bubbles:true}));
     s.dispatchEvent(new Event('change',{bubbles:true}));
   }
+  function isMobile(){ return window.matchMedia('(max-width:700px)').matches; }
+  function hideShortcuts(){
+    if(!isMobile()) return;
+    var e=document.getElementById('photo-shortcuts');
+    if(!e) return;
+    if(getComputedStyle(e).display!=='none'){
+      e.style.setProperty('display','none','important');
+    }
+  }
+  function ensureStyle(){
+    if(document.getElementById('xmas-inline-style')) return;
+    var st=document.createElement('style'); st.id='xmas-inline-style';
+    st.textContent='@media (max-width:700px){#photo-shortcuts{display:none !important;}}';
+    document.head.appendChild(st);
+  }
   var tries=0;
   var t=setInterval(function(){
-    injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos();
+    ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos(); hideShortcuts();
     if(++tries>1500) clearInterval(t);
-  },400);
-  document.addEventListener('DOMContentLoaded',function(){injectUpload();injectThemePicker();ensureHint();});
+  },300);
+  function boot(){
+    ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); hideShortcuts();
+    try{
+      var mo=new MutationObserver(function(){ hideShortcuts(); });
+      mo.observe(document.body,{childList:true,subtree:true});
+    }catch(e){}
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 })();
