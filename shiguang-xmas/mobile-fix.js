@@ -215,10 +215,10 @@
     if(b) prefetch();
   },true);
 
-  function setLowQuality(){
+  function setQuality(v){
     var q=document.getElementById('quality');
-    if(q&&q.value!=='low'){
-      q.value='low';
+    if(q&&q.value!==v){
+      q.value=v;
       q.dispatchEvent(new Event('change',{bubbles:true}));
       return true;
     }
@@ -231,13 +231,28 @@
     document.body.appendChild(d);
     setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); },4200);
   }
-  var camSeen=false;
+
+  var camSeen=false, savedQuality=null;
   function watchCamera(){
     var v=document.getElementById('video');
-    if(!v||!v.srcObject) return;
-    if(!camSeen){
+    var on=!!(v&&v.srcObject);
+    if(on&&!camSeen){
       camSeen=true;
       ssSet('xmas-gesture-on','1');
+      var q=document.getElementById('quality');
+      if(q&&q.value!=='low'){
+        savedQuality=q.value;
+        setTimeout(function(){
+          if(setQuality('low')) toast('手势模式已切「流畅画质」省内存，关摄像头后自动恢复');
+        },600);
+      }
+    }else if(!on&&camSeen){
+      camSeen=false;
+      ssSet('xmas-gesture-on','0');
+      if(savedQuality){
+        setQuality(savedQuality);
+        savedQuality=null;
+      }
     }
   }
 
@@ -245,7 +260,8 @@
   var t=setInterval(function(){
     ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos(); hideShortcuts(); if(tries>20) slowHint();
     watchCamera();
-    if(CRASHED&&!camSeen&&setLowQuality()){
+    if(CRASHED&&!camSeen&&setQuality('low')){
+      CRASHED=false;
       toast('上次手势模式内存不足退出了，已先切到流畅画质');
     }
     if(++tries>1500) clearInterval(t);
