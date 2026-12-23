@@ -26,14 +26,16 @@ jobs:
           test -n "$APP"
           rm -rf shiguang-xmas && mkdir -p shiguang-xmas
           cp -a "$APP"/. shiguang-xmas/
-          sed -i 's#href="/christmas.css"#href="./christmas.css"#; s#"three":"/vendor/#"three":"./vendor/#; s#"three/addons/":"/vendor/#"three/addons/":"./vendor/#; s#src="/app.bundle.js"#src="./app.bundle.js"#' shiguang-xmas/index.html
+          sed -i 's#href="/christmas.css"#href="./christmas.css"#; s#"three":"/vendor/#"three":"./vendor/#; s#"three/addons":"/vendor/#"three/addons":"./vendor/#; s#src="/app.bundle.js"#src="./app.bundle.js"#' shiguang-xmas/index.html
       - name: apply mobile and theme patch
+        env:
+          V: ${{ github.run_id }}
         run: |
           set -euo pipefail
           curl -sSL -o shiguang-xmas/mobile-fix.css https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/mobile-fix.css
           curl -sSL -o shiguang-xmas/mobile-fix.js https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/mobile-fix.js
-          sed -i 's#</head>#<link rel="stylesheet" href="./mobile-fix.css"></head>#' shiguang-xmas/index.html
-          sed -i 's#</body>#<script src="./mobile-fix.js"></script></body>#' shiguang-xmas/index.html
+          sed -i "s#</head>#<link rel=\"stylesheet\" href=\"./mobile-fix.css?v=$V\"></head>#" shiguang-xmas/index.html
+          sed -i "s#</body>#<script src=\"./mobile-fix.js?v=$V\"></script></body>#" shiguang-xmas/index.html
           grep -c mobile-fix shiguang-xmas/index.html
           head -2 shiguang-xmas/mobile-fix.js
       - name: fetch hand runtime and model
