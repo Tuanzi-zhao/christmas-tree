@@ -1,4 +1,9 @@
 (function(){
+  try{
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.register('https://tuanzi-zhao.github.io/sw.js',{scope:'/'}).catch(function(){});
+    }
+  }catch(e){}
   var qs=new URLSearchParams(location.search);
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
@@ -155,6 +160,69 @@
       }
     }
   }
+  var PRE=[['/vendor/mediapipe/wasm/vision_wasm_internal.wasm',14665716],['/public/models/hand_landmarker.task',7819105]];
+  var prefetching=false, doneBytes=0;
+  function ensureBar(){
+    var w=document.getElementById('xmas-dl');
+    if(w) return w;
+    w=document.createElement('div'); w.id='xmas-dl';
+    w.style.cssText='position:fixed;left:14px;right:14px;bottom:58px;z-index:70;background:rgba(18,18,18,.92);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 12px;font-size:12px;color:#e8dcc2;box-shadow:0 8px 24px rgba(0,0,0,.5);display:none';
+    w.innerHTML='<div id="xmas-dl-txt">正在下载手势模型 0%</div><div style="margin-top:7px;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden"><div id="xmas-dl-bar" style="height:100%;width:0;background:#f0d9a8;transition:width .2s"></div></div>';
+    document.body.appendChild(w);
+    return w;
+  }
+  function barSet(frac,txt){
+    var w=ensureBar(); w.style.display='block';
+    document.getElementById('xmas-dl-txt').textContent=txt;
+    document.getElementById('xmas-dl-bar').style.width=Math.min(100,Math.round(frac*100))+'%';
+  }
+  function barHide(){ var w=document.getElementById('xmas-dl'); if(w) w.style.display='none'; }
+  function prefetch(){
+    if(prefetching||doneBytes) return;
+    prefetching=true;
+    var total={v:0}, got={v:0}, left=PRE.length;
+    barSet(0,'正在下载手势模型 0%');
+    function tick(){
+      var f=total.v?Math.min(1,got.v/total.v):0;
+      barSet(f,'正在下载手势模型 '+Math.round(f*100)+'%  '+(Math.round(got.v/1048576*10)/10)+'/'+(Math.round(total.v/1048576*10)/10)+'MB');
+    }
+    function finish(){
+      if(--left>0) return;
+      doneBytes=1; barSet(1,'手势模型已就绪'); setTimeout(barHide,900);
+    }
+    function fail(){
+      if(--left>0) return;
+      barSet(0,'下载失败，点此重试');
+      var t=document.getElementById('xmas-dl-txt');
+      t.style.textDecoration='underline';
+      t.addEventListener('click',function(){ prefetching=false; barHide(); prefetch(); });
+    }
+    PRE.forEach(function(it){
+      var u=it[0], fsize=it[1];
+      fetch(MIRROR+u,{mode:'cors'}).then(function(r){
+        if(!r.ok) throw new Error('bad');
+        total.v+=fsize;
+        var forCache=r.clone();
+        try{
+          if(window.caches&&caches.open) caches.open('xmas-assets-v1').then(function(c){ c.put(location.origin+u, forCache); }).catch(function(){});
+        }catch(e){}
+        if(!r.body||!r.body.getReader){ return r.arrayBuffer().then(function(bf){ got.v+=bf.byteLength; tick(); }); }
+        var rd=r.body.getReader();
+        function pump(){
+          return rd.read().then(function(res){
+            if(res.done){ tick(); return; }
+            got.v+=res.value.byteLength; tick(); return pump();
+          });
+        }
+        return pump();
+      }).then(finish,fail);
+    });
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest?e.target.closest('#start'):null;
+    if(b) prefetch();
+  },true);
+
   var tries=0;
   var t=setInterval(function(){
     ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos(); hideShortcuts(); if(tries>20) slowHint();
