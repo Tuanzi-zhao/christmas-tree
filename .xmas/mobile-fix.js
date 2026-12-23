@@ -7,6 +7,8 @@
   var qs=new URLSearchParams(location.search);
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  function ssGet(k){ try{ return sessionStorage.getItem(k); }catch(e){ return null; } }
+  function ssSet(k,v){ try{ sessionStorage.setItem(k,v); }catch(e){} }
   var THEME=qs.get('theme')||lsGet('xmas-theme')||'ice';
   if(qs.get('theme')) lsSet('xmas-theme',THEME);
   var CFG={theme:THEME,defaultShape:'tree',lighting:{photoCount:7},photos:[]};
@@ -19,6 +21,25 @@
     }
     return of.apply(this,arguments);
   };
+
+  var CRASHED=ssGet('xmas-gesture-on')==='1';
+
+  try{
+    var md=navigator.mediaDevices;
+    if(md&&md.getUserMedia){
+      var og=md.getUserMedia.bind(md);
+      md.getUserMedia=function(c){
+        try{
+          if(c&&c.video){
+            var v=(c.video===true)?{}:Object.assign({},c.video);
+            v.width={ideal:640}; v.height={ideal:480}; v.frameRate={ideal:24,max:30};
+            c=Object.assign({},c,{video:v});
+          }
+        }catch(e){}
+        return og(c);
+      };
+    }
+  }catch(e){}
 
   function injectUpload(){
     var drawer=document.getElementById('settings-drawer');
@@ -194,9 +215,39 @@
     if(b) prefetch();
   },true);
 
+  function setLowQuality(){
+    var q=document.getElementById('quality');
+    if(q&&q.value!=='low'){
+      q.value='low';
+      q.dispatchEvent(new Event('change',{bubbles:true}));
+      return true;
+    }
+    return false;
+  }
+  function toast(msg){
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;left:50%;top:112px;transform:translateX(-50%);z-index:75;max-width:84vw;padding:9px 13px;border-radius:11px;background:rgba(18,18,18,.95);border:1px solid rgba(255,255,255,.14);color:#e8dcc2;font-size:11.5px;line-height:1.55;box-shadow:0 8px 22px rgba(0,0,0,.5);text-align:center';
+    d.textContent=msg;
+    document.body.appendChild(d);
+    setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); },4200);
+  }
+  var camSeen=false;
+  function watchCamera(){
+    var v=document.getElementById('video');
+    if(!v||!v.srcObject) return;
+    if(!camSeen){
+      camSeen=true;
+      ssSet('xmas-gesture-on','1');
+    }
+  }
+
   var tries=0;
   var t=setInterval(function(){
     ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos(); hideShortcuts(); if(tries>20) slowHint();
+    watchCamera();
+    if(CRASHED&&!camSeen&&setLowQuality()){
+      toast('上次手势模式内存不足退出了，已先切到流畅画质');
+    }
     if(++tries>1500) clearInterval(t);
   },300);
   try{
