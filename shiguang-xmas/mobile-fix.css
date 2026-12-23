@@ -14,15 +14,15 @@
 }
 .upload-in-drawer:active{ transform: scale(.985); }
 #xmas-dl{
-  left: 44px !important; right: auto !important; bottom: 11px !important;
-  width: 196px !important; max-width: calc(100vw - 108px) !important;
-  padding: 5px 9px !important; border-radius: 10px !important;
-  font-size: 10.5px !important; line-height: 1.4 !important;
-  background: rgba(14,14,14,.94) !important;
-  box-shadow: 0 4px 14px rgba(0,0,0,.45) !important;
+  left: 40px !important; right: auto !important; bottom: 12px !important;
+  width: 166px !important; max-width: calc(100vw - 108px) !important;
+  padding: 5px 8px !important; border-radius: 9px !important;
+  font-size: 9.5px !important; line-height: 1.35 !important;
+  background: rgba(18,18,18,.94) !important;
+  box-shadow: 0 6px 18px rgba(0,0,0,.5) !important;
 }
 #xmas-dl > div:first-child{
-  font-size: 10.5px !important; white-space: nowrap !important;
+  font-size: 9.5px !important; white-space: nowrap !important;
   overflow: hidden !important; text-overflow: ellipsis !important;
 }
 #xmas-dl > div:nth-child(2){ height: 3px !important; margin-top: 4px !important; }
