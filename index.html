@@ -24,6 +24,13 @@ var out=[],pos=0;
 for(var k=0;k<ops.length;k++){var o=ops[k];out.push(t0.slice(pos,o[0]));out.push(o[2]);pos=o[1];}
 out.push(t0.slice(pos));
 var txt=out.join("");
-document.open();document.write(txt);document.close();}catch(e){fail((e&&e.message)||String(e));}}
+var u=URL.createObjectURL(new Blob([txt],{type:"text/html;charset=utf-8"}));
+var f=document.createElement("iframe");
+f.setAttribute("allow","camera;microphone;fullscreen;autoplay");
+f.setAttribute("allowfullscreen","");
+f.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;border:0;display:block;background:#050505;z-index:9";
+f.src=u;document.body.appendChild(f);
+var ld=document.getElementById("ld");if(ld)ld.style.display="none";
+}catch(e){fail((e&&e.message)||String(e));}}
 grab(PARTS,parts,1);
 </script></body></html>
