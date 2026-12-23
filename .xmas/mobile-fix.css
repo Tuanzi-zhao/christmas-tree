@@ -3,8 +3,7 @@
   label.upload-button{ display: none !important; }
   #photo-status{ display: none !important; }
   #creator-credit{ display: none !important; }
-  #photo-shortcuts{ margin: 8px 0 0 !important; gap: 10px !important; }
-  #photo-shortcuts button{ width: 46px !important; height: 46px !important; }
+  #photo-shortcuts{ display: none !important; }
 }
 .upload-in-drawer{
   display: flex; align-items: center; justify-content: center; gap: 6px;
