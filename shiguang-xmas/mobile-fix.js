@@ -7,6 +7,8 @@
   var qs=new URLSearchParams(location.search);
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  function ssGet(k){ try{ return sessionStorage.getItem(k); }catch(e){ return null; } }
+  function ssSet(k,v){ try{ sessionStorage.setItem(k,v); }catch(e){} }
   var THEME=qs.get('theme')||lsGet('xmas-theme')||'ice';
   if(qs.get('theme')) lsSet('xmas-theme',THEME);
   var CFG={theme:THEME,defaultShape:'tree',lighting:{photoCount:7},photos:[]};
@@ -19,6 +21,25 @@
     }
     return of.apply(this,arguments);
   };
+
+  var CRASHED=ssGet('xmas-gesture-on')==='1';
+
+  try{
+    var md=navigator.mediaDevices;
+    if(md&&md.getUserMedia){
+      var og=md.getUserMedia.bind(md);
+      md.getUserMedia=function(c){
+        try{
+          if(c&&c.video){
+            var v=(c.video===true)?{}:Object.assign({},c.video);
+            v.width={ideal:640}; v.height={ideal:480}; v.frameRate={ideal:24,max:30};
+            c=Object.assign({},c,{video:v});
+          }
+        }catch(e){}
+        return og(c);
+      };
+    }
+  }catch(e){}
 
   function injectUpload(){
     var drawer=document.getElementById('settings-drawer');
@@ -134,8 +155,8 @@
     var w=document.getElementById('xmas-dl');
     if(w) return w;
     w=document.createElement('div'); w.id='xmas-dl';
-    w.style.cssText='position:fixed;left:14px;right:14px;bottom:58px;z-index:70;background:rgba(18,18,18,.92);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 12px;font-size:12px;color:#e8dcc2;box-shadow:0 8px 24px rgba(0,0,0,.5);display:none';
-    w.innerHTML='<div id="xmas-dl-txt">正在下载手势模型 0%</div><div style="margin-top:7px;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden"><div id="xmas-dl-bar" style="height:100%;width:0;background:#f0d9a8;transition:width .2s"></div></div>';
+    w.style.cssText='position:fixed;left:40px;bottom:12px;z-index:70;width:166px;max-width:calc(100vw - 108px);background:rgba(18,18,18,.94);border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:5px 8px;font-size:9.5px;line-height:1.35;color:#e8dcc2;box-shadow:0 6px 18px rgba(0,0,0,.5);display:none';
+    w.innerHTML='<div id="xmas-dl-txt" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">手势模型 0%</div><div style="margin-top:4px;height:3px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden"><div id="xmas-dl-bar" style="height:100%;width:0;background:#f0d9a8;transition:width .2s"></div></div>';
     document.body.appendChild(w);
     return w;
   }
@@ -145,14 +166,15 @@
     document.getElementById('xmas-dl-bar').style.width=Math.min(100,Math.round(frac*100))+'%';
   }
   function barHide(){ var w=document.getElementById('xmas-dl'); if(w) w.style.display='none'; }
+  function mb(b){ return Math.round(b/1048576*10)/10; }
   function prefetch(){
     if(prefetching||doneBytes) return;
     prefetching=true;
     var total={v:PRE.reduce(function(a,b){return a+b[1];},0)}, got={v:0};
-    barSet(0,'正在下载手势模型 0%');
+    barSet(0,'手势模型下载 0%');
     function tick(){
       var f=total.v?Math.min(1,got.v/total.v):0;
-      barSet(f,'正在下载手势模型 '+Math.round(f*100)+'%  '+(Math.round(got.v/1048576*10)/10)+'/'+(Math.round(total.v/1048576*10)/10)+'MB');
+      barSet(f,'手势模型 '+Math.round(f*100)+'%  '+mb(got.v)+'/'+mb(total.v)+'MB');
     }
     function finish(){
       doneBytes=1; barSet(1,'手势模型已就绪'); setTimeout(barHide,900);
@@ -193,9 +215,39 @@
     if(b) prefetch();
   },true);
 
+  function setLowQuality(){
+    var q=document.getElementById('quality');
+    if(q&&q.value!=='low'){
+      q.value='low';
+      q.dispatchEvent(new Event('change',{bubbles:true}));
+      return true;
+    }
+    return false;
+  }
+  function toast(msg){
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;left:50%;top:112px;transform:translateX(-50%);z-index:75;max-width:84vw;padding:9px 13px;border-radius:11px;background:rgba(18,18,18,.95);border:1px solid rgba(255,255,255,.14);color:#e8dcc2;font-size:11.5px;line-height:1.55;box-shadow:0 8px 22px rgba(0,0,0,.5);text-align:center';
+    d.textContent=msg;
+    document.body.appendChild(d);
+    setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); },4200);
+  }
+  var camSeen=false;
+  function watchCamera(){
+    var v=document.getElementById('video');
+    if(!v||!v.srcObject) return;
+    if(!camSeen){
+      camSeen=true;
+      ssSet('xmas-gesture-on','1');
+    }
+  }
+
   var tries=0;
   var t=setInterval(function(){
     ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos(); hideShortcuts(); if(tries>20) slowHint();
+    watchCamera();
+    if(CRASHED&&!camSeen&&setLowQuality()){
+      toast('上次手势模式内存不足退出了，已先切到流畅画质');
+    }
     if(++tries>1500) clearInterval(t);
   },300);
   try{
