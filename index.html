@@ -4,35 +4,40 @@
 <style>html,body{margin:0;height:100%;background:#050505;overflow:hidden}#ld{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#d4af37;font:13px/1.7 -apple-system,"PingFang SC",sans-serif;letter-spacing:2px}#bar{width:180px;height:2px;background:rgba(212,175,55,.18);border-radius:2px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#d4af37;transition:width .25s}</style></head>
 <body><div id="ld"><div id="txt">LOADING</div><div id="bar"><i></i></div></div>
 <script>
-var V="v30b",PARTS=["u1","u2","u3","u4","u5","u6","u7","u8","u9","u10","u11","u12","u13","u14"],PATCHES=["p1","p2"],N=PARTS.length+PATCHES.length,parts=[],pv=[];
+var V="v30c",PARTS=["u1","u2","u3","u4","u5","u6","u7","u8","u9","u10","u11","u12","u13","u14"],PATCHES=["p1","p2"],N=PARTS.length+PATCHES.length,loaded=0,parts=[],pv=[];
 function $(i){return document.getElementById(i);}
 function up(n){$("bar").firstChild.style.width=(n/N*100)+"%";$("txt").textContent="LOADING "+n+"/"+N;}
 function fail(m){$("txt").innerHTML="加载失败："+m+"<br>请刷新重试";}
-var loaded=0;
-function grab(list,box,i){if(i>list.length){if(list===PARTS){grab(PATCHES,pv,1);}else{render();}return;}
-var x=new XMLHttpRequest();x.open("GET","assets/"+list[i-1]+".b64?"+V,true);
-x.onload=function(){if(x.status!==200){fail("片"+i+" HTTP "+x.status);return;}box.push(x.responseText.replace(/\s/g,""));loaded++;up(loaded);grab(list,box,i+1);};
-x.onerror=function(){fail("片"+i+" 网络错误");};x.send();}
-async function gunzip(b64){var bin=atob(b64),u8=new Uint8Array(bin.length);
+function get(name,tries){return new Promise(function(res,rej){
+function go(k){var x=new XMLHttpRequest();x.open("GET","assets/"+name+".b64?"+V,true);x.timeout=9000;
+x.onload=function(){if(x.status===200&&x.responseText){res(x.responseText.replace(/\s/g,""));}else if(k<tries){go(k+1);}else{rej(new Error("片"+name+" HTTP "+x.status));}};
+x.onerror=function(){if(k<tries){go(k+1);}else{rej(new Error("片"+name+" 网络错误"));}};
+x.ontimeout=function(){if(k<tries){go(k+1);}else{rej(new Error("片"+name+" 超时"));}};
+x.send();}
+go(1);});}
+function gunzip(b64){var bin=atob(b64),u8=new Uint8Array(bin.length);
 for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
 var st=new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"));
-return await new Response(st).text();}
-async function render(){$("txt").textContent="DECODING";up(N);
-try{var t0=await gunzip(parts.join(""));
-var ops=JSON.parse(await gunzip(pv.join("")));
+return new Response(st).text();}
+(async function(){
+try{
+var a=await Promise.all(PARTS.map(function(n){return get(n,3).then(function(t){loaded++;up(loaded);return t;});}));
+var b2=await Promise.all(PATCHES.map(function(n){return get(n,3).then(function(t){loaded++;up(loaded);return t;});}));
+$("txt").textContent="DECODING";
+var t0=await gunzip(a.join(""));
+var ops=JSON.parse(await gunzip(b2.join("")));
 var out=[],pos=0;
 for(var k=0;k<ops.length;k++){var o=ops[k];out.push(t0.slice(pos,o[0]));out.push(o[2]);pos=o[1];}
 out.push(t0.slice(pos));
 var txt=out.join("");
 document.open();
-var STEP=4000;
-for(var q=0;q<txt.length;q+=STEP){
-  var e2=Math.min(txt.length,q+STEP);
-  var cc=txt.charCodeAt(e2-1);
-  if(cc>=0xD800&&cc<=0xDBFF&&e2<txt.length)e2--;
-  document.write(txt.slice(q,e2));
+for(var q=0;q<txt.length;q+=4000){
+var e2=Math.min(txt.length,q+4000);
+var cc=txt.charCodeAt(e2-1);
+if(cc>=0xD800&&cc<=0xDBFF&&e2<txt.length)e2--;
+document.write(txt.slice(q,e2));
 }
 document.close();
-}catch(e){fail((e&&e.message)||String(e));}}
-grab(PARTS,parts,1);
+}catch(e){fail((e&&e.message)||String(e));}
+})();
 </script></body></html>
