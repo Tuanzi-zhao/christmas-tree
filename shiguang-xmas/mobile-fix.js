@@ -215,12 +215,23 @@
     if(b) prefetch();
   },true);
 
+  function applyTheme(key){
+    var name='';
+    for(var i=0;i<THEMES.length;i++){ if(THEMES[i][0]===key) name=THEMES[i][1]; }
+    lsSet('xmas-theme',key);
+    ssSet('xmas-theme-toast',name||key);
+    var u=new URL(location.href);
+    u.searchParams.set('theme',key);
+    location.replace(u.toString());
+  }
   document.addEventListener('click',function(e){
-    var a=e.target&&e.target.closest?e.target.closest('a.brand, a[href="/"], a[href="./"], header.topbar a'):null;
-    if(a){
-      e.preventDefault();
-      e.stopPropagation();
-    }
+    if(!e.target||!e.target.closest) return;
+    var a=e.target.closest('a.brand, header.topbar a');
+    if(!a) return;
+    e.preventDefault(); e.stopPropagation();
+    var keys=THEMES.map(function(t){return t[0];});
+    var i=keys.indexOf(THEME);
+    applyTheme(keys[(i+1)%keys.length]);
   },true);
 
   var selfQ=false;
@@ -270,10 +281,14 @@
     }
   }
 
-  var tries=0;
+  var tries=0, themeToastDone=false;
   var t=setInterval(function(){
     ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos(); hideShortcuts(); if(tries>20) slowHint();
     watchCamera();
+    if(!themeToastDone){
+      var tn=ssGet('xmas-theme-toast');
+      if(tn){ themeToastDone=true; ssSet('xmas-theme-toast',''); if(tries>8) toast('配色已换：'+tn); }
+    }
     if(CRASHED&&!camSeen&&setQuality('low')){
       CRASHED=false;
       toast('上次手势模式内存不足退出了，已先切到流畅画质');
