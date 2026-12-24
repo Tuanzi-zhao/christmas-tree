@@ -43,7 +43,11 @@
     stop();
     if(!id||id==='off'){ return; }
     curId=id; ss(LSID,id);
-    if(!audioEl){ audioEl=document.createElement('audio'); audioEl.loop=true; audioEl.preload='auto'; }
+     if(!audioEl){
+      audioEl=document.createElement('audio'); audioEl.loop=true; audioEl.preload='auto';
+      audioEl.style.display='none'; audioEl.setAttribute('playsinline','');
+      if(document.body) document.body.appendChild(audioEl);
+    }
     audioEl.volume=vol;
     if(id==='aurora'){ audioEl.src=AURORA; }
     else{
