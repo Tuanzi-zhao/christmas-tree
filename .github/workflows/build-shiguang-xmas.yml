@@ -34,9 +34,12 @@ jobs:
           set -euo pipefail
           curl -sSL -o shiguang-xmas/mobile-fix.css https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/mobile-fix.css
           curl -sSL -o shiguang-xmas/mobile-fix.js https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/mobile-fix.js
+          curl -sSL -o shiguang-xmas/photo-fix.js https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/photo-fix.js
           sed -i "s#</head>#<link rel=\"stylesheet\" href=\"./mobile-fix.css?v=$V\"></head>#" shiguang-xmas/index.html
           sed -i "s#</body>#<script src=\"./mobile-fix.js?v=$V\"></script></body>#" shiguang-xmas/index.html
+          sed -i "s#</body>#<script src=\"./photo-fix.js?v=$V\"></script></body>#" shiguang-xmas/index.html
           grep -c mobile-fix shiguang-xmas/index.html
+          grep -c photo-fix shiguang-xmas/index.html
           head -2 shiguang-xmas/mobile-fix.js
       - name: fetch hand runtime and model
         run: |
