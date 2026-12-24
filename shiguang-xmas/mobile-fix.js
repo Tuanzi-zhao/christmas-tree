@@ -215,6 +215,14 @@
     if(b) prefetch();
   },true);
 
+  document.addEventListener('click',function(e){
+    var a=e.target&&e.target.closest?e.target.closest('a.brand, a[href="/"], a[href="./"], header.topbar a'):null;
+    if(a){
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },true);
+
   var selfQ=false;
   function setQuality(v){
     var q=document.getElementById('quality');
