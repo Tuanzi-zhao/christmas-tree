@@ -65,10 +65,7 @@
       if(it[0]===THEME) btn.className='on';
       btn.addEventListener('click',function(e){
         e.preventDefault(); e.stopPropagation();
-        lsSet('xmas-theme',it[0]);
-        var u=new URL(location.href);
-        u.searchParams.set('theme',it[0]);
-        location.replace(u.toString());
+        applyTheme(it[0]);
       });
       row.appendChild(btn);
     });
@@ -234,6 +231,91 @@
     applyTheme(keys[(i+1)%keys.length]);
   },true);
 
+  var PDB='xmas-photos-v1', restoring=false;
+  function idbOpen(){
+    return new Promise(function(res,rej){
+      var r=indexedDB.open(PDB,1);
+      r.onupgradeneeded=function(){ if(!r.result.objectStoreNames.contains('photos')) r.result.createObjectStore('photos',{keyPath:'i'}); };
+      r.onsuccess=function(){ res(r.result); };
+      r.onerror=function(){ rej(r.error); };
+    });
+  }
+  function idbPutAll(items){
+    return idbOpen().then(function(db){
+      return new Promise(function(res,rej){
+        var tx=db.transaction('photos','readwrite'), st=tx.objectStore('photos');
+        st.clear();
+        items.forEach(function(it){ st.put(it); });
+        tx.oncomplete=function(){ res(); };
+        tx.onerror=function(){ rej(tx.error); };
+      });
+    });
+  }
+  function idbGetAll(){
+    return idbOpen().then(function(db){
+      return new Promise(function(res,rej){
+        var tx=db.transaction('photos','readonly'), st=tx.objectStore('photos');
+        var q=st.getAll();
+        q.onsuccess=function(){ res(q.result||[]); };
+        q.onerror=function(){ rej(q.error); };
+      });
+    });
+  }
+  function shrink(file,maxSide){
+    return new Promise(function(res){
+      var img=new Image(), url=URL.createObjectURL(file);
+      img.onload=function(){
+        try{
+          var w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+          if(!w||!h){ URL.revokeObjectURL(url); res(file); return; }
+          var sc=Math.min(1,maxSide/Math.max(w,h));
+          var cw=Math.max(1,Math.round(w*sc)), ch=Math.max(1,Math.round(h*sc));
+          var c=document.createElement('canvas'); c.width=cw; c.height=ch;
+          c.getContext('2d').drawImage(img,0,0,cw,ch);
+          c.toBlob(function(b){
+            URL.revokeObjectURL(url);
+            res(b? new File([b],(file.name||'photo').replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'}) : file);
+          },'image/jpeg',0.9);
+        }catch(e){ URL.revokeObjectURL(url); res(file); }
+      };
+      img.onerror=function(){ URL.revokeObjectURL(url); res(file); };
+      img.src=url;
+    });
+  }
+  document.addEventListener('change',function(e){
+    if(!e.target||e.target.id!=='photos') return;
+    if(restoring) return;
+    var files=[].slice.call(e.target.files||[]);
+    if(!files.length) return;
+    var maxSide=isMobile()?1600:2048;
+    Promise.all(files.map(function(f){ return shrink(f,maxSide); })).then(function(list){
+      return idbPutAll(list.map(function(f,i){ return {i:i, name:f.name, type:f.type, blob:f}; }));
+    }).catch(function(){});
+  },true);
+  var restoreTried=0;
+  function restorePhotos(){
+    if(restoring) return;
+    var inp=document.getElementById('photos');
+    if(!inp) return;
+    if(restoreTried>12) return;
+    restoreTried++;
+    idbGetAll().then(function(rows){
+      if(!rows.length) return;
+      if(inp.files&&inp.files.length) return;
+      rows.sort(function(a,b){ return a.i-b.i; });
+      var dt=new DataTransfer();
+      rows.forEach(function(r){
+        try{ dt.items.add(new File([r.blob], r.name||('photo'+(r.i+1)+'.jpg'), {type:r.type||'image/jpeg'})); }catch(e){}
+      });
+      if(!dt.files.length) return;
+      restoring=true;
+      try{ inp.files=dt.files; }catch(e){ restoring=false; return; }
+      inp.dispatchEvent(new Event('change',{bubbles:true}));
+      setTimeout(function(){ restoring=false; showAllPhotos(); },1200);
+      setTimeout(showAllPhotos, 2600);
+    }).catch(function(){});
+  }
+
   var selfQ=false;
   function setQuality(v){
     var q=document.getElementById('quality');
@@ -285,6 +367,7 @@
   var t=setInterval(function(){
     ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos(); hideShortcuts(); if(tries>20) slowHint();
     watchCamera();
+    if(tries>6) restorePhotos();
     if(!themeToastDone){
       var tn=ssGet('xmas-theme-toast');
       if(tn){ themeToastDone=true; ssSet('xmas-theme-toast',''); if(tries>8) toast('配色已换：'+tn); }
