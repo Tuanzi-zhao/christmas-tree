@@ -6,11 +6,12 @@
   var vol=parseFloat(ls(LSVOL,'0.5')); if(!isFinite(vol)) vol=0.5;
   var curId=ls(LSID,'aurora'); if(!curId) curId='aurora';
   var playing=false, audioEl=null, custom=[], sig='';
-  var AURORA='./music/xmas-aurora.mp3';
+  var AURORA='./music/xmas-aurora.mp3', DECK='./music/xmas-deck.mp3';
 
   function label(id){
     if(id==='off') return '关闭音乐';
     if(id==='aurora') return '极光圣诞夜（你上传的）';
+    if(id==='deck') return '装饰大厅（Deck the Halls）';
     var c=custom.filter(function(t){ return t.id===id; })[0];
     return c? c.name : id;
   }
@@ -43,7 +44,17 @@
     document.body.appendChild(h);
     setTimeout(function(){ if(h.parentNode&&!playing) h.style.opacity='.5'; },6000);
   }
+  function credit(on){
+    var c=document.getElementById('xm-credit');
+    if(!on){ if(c&&c.parentNode) c.parentNode.removeChild(c); return; }
+    if(c) return;
+    var box=document.querySelector('.xmas-music'); if(!box) return;
+    c=document.createElement('div'); c.id='xm-credit'; c.className='xm-credit';
+    c.textContent='音乐：Kevin MacLeod（incompetech.com）· CC BY 4.0';
+    box.appendChild(c);
+  }
   function paint(){
+    credit(curId==='deck');
     if(playing) hint(false);
     var b=document.getElementById('xm-toggle');
     if(b){ var t=playing?'♪ 音乐开':'♪ 音乐关'; if(b.textContent!==t) b.textContent=t; b.classList.toggle('on',playing); b.setAttribute('aria-pressed',playing?'true':'false'); }
@@ -61,6 +72,7 @@
     }
     audioEl.volume=vol;
     if(id==='aurora'){ audioEl.src=AURORA; }
+    else if(id==='deck'){ audioEl.src=DECK; }
     else{
       dbAll().then(function(rows){
         var t=rows.filter(function(r){ return r.id===id; })[0];
@@ -107,7 +119,7 @@
 
   function renderSel(force){
     var sel=document.getElementById('xm-track'); if(!sel) return;
-    var ids=['off','aurora'].concat(custom.map(function(t){ return t.id; }));
+    var ids=['off','aurora','deck'].concat(custom.map(function(t){ return t.id; }));
     var s=ids.map(function(id){ return id+'\u0001'+label(id); }).join('\u0002');
     if(!force&&s===sig){ if(sel.value!==curId) sel.value=curId; return; }
     sig=s;
@@ -183,7 +195,8 @@
         '.xm-row{display:flex;gap:8px;align-items:center;margin-top:8px}.xm-row button,#xm-play{padding:7px 12px;border-radius:9px;border:1px solid rgba(240,217,168,.55);background:rgba(240,217,168,.14);color:#f0d9a8;font-size:12px}'+
         '#xm-vol{flex:1;min-width:60px}.xm-add{padding:7px 10px;border-radius:9px;border:1px dashed rgba(240,217,168,.5);color:#f0d9a8;font-size:11.5px}'+
         '.xm-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.xm-tag{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.07);color:#d8cfbb;font-size:11px}.xm-tag i{cursor:pointer;font-style:normal;color:#e0a98a}'+
-        '#xm-toggle.on{color:#f0d9a8;border-color:rgba(240,217,168,.55)}';
+        '#xm-toggle.on{color:#f0d9a8;border-color:rgba(240,217,168,.55)}'+
+        '.xm-credit{margin-top:6px;font-size:9.5px;line-height:1.5;color:rgba(216,207,187,.5)}';
       document.head.appendChild(st);
     }
     renderSel(false);
@@ -196,7 +209,7 @@
   },400);
   dbAll().then(function(rows){
     custom=rows.map(function(r){ return {id:r.id, name:r.name}; });
-    if(curId!=='off'&&curId!=='aurora'&&!custom.some(function(t){ return t.id===curId; })){ curId='aurora'; ss(LSID,'aurora'); }
+    if(curId!=='off'&&curId!=='aurora'&&curId!=='deck'&&!custom.some(function(t){ return t.id===curId; })){ curId='aurora'; ss(LSID,'aurora'); }
     buildUI();
     if(curId!=='off') start(curId,true);
   }).catch(function(){ buildUI(); if(curId!=='off') start(curId,true); });
