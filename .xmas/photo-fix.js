@@ -1,3 +1,4 @@
+/* photo-fix: merge uploads by filename, ball count follows photos */
 (function(){
   var MAXSIDE=window.matchMedia('(max-width:700px)').matches?1600:2048;
   var cache=[], curN=0, manual=false;
