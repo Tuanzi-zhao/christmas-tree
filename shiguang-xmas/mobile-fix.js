@@ -9,6 +9,34 @@
   function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
   function ssGet(k){ try{ return sessionStorage.getItem(k); }catch(e){ return null; } }
   function ssSet(k,v){ try{ sessionStorage.setItem(k,v); }catch(e){} }
+  // 捏合灵敏度：原版默认 0.28 偏严（手指稍远/捏不紧就捏不动），默认放宽到 0.36，保留用户自定义
+  var PINCH_DEF=0.36;
+  function tuneThreshold(){
+    try{
+      var el=document.getElementById('threshold');
+      if(!el) return;
+      if(el.__pinchBound!==1){
+        el.__pinchBound=1;
+        el.addEventListener('input',function(){ lsSet('xmas-pinch',el.value); });
+        el.addEventListener('change',function(){ lsSet('xmas-pinch',el.value); });
+      }
+      var saved=lsGet('xmas-pinch');
+      var want=(saved!==null&&saved!=='')?parseFloat(saved):PINCH_DEF;
+      if(!isFinite(want)) want=PINCH_DEF;
+      if(want<0.15) want=0.15;
+      if(want>0.5) want=0.5;
+      if(Math.abs(parseFloat(el.value)-want)>0.0001){
+        el.value=String(want);
+        el.setAttribute('value',String(want));
+        var out=document.getElementById('threshold-value');
+        if(out) out.textContent=want.toFixed(2);
+        el.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      var hint=document.getElementById('hint');
+      if(hint&&hint.textContent.indexOf('灵敏度调大')<0) hint.textContent='双手均可入画 · 捏不住就把灵敏度调大一点';
+    }catch(e){}
+  }
+  tuneThreshold();
   var THEME=qs.get('theme')||lsGet('xmas-theme')||'ice';
   if(qs.get('theme')) lsSet('xmas-theme',THEME);
   var CFG={theme:THEME,defaultShape:'tree',lighting:{photoCount:7},photos:[]};
@@ -365,6 +393,7 @@
 
   var tries=0, themeToastDone=false;
   var t=setInterval(function(){
+    tuneThreshold();
     ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos(); hideShortcuts(); if(tries>20) slowHint();
     watchCamera();
     if(tries>6) restorePhotos();
