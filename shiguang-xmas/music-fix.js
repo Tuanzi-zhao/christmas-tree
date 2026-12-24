@@ -35,7 +35,7 @@
   }
   function paint(){
     var b=document.getElementById('xm-toggle');
-    if(b){ b.textContent=(playing?'♪ 音乐开':'♪ 音乐'); b.classList.toggle('on',playing); }
+    if(b){ var t=playing?'♪ 音乐开':'♪ 音乐关'; if(b.textContent!==t) b.textContent=t; b.classList.toggle('on',playing); b.setAttribute('aria-pressed',playing?'true':'false'); }
     var p=document.getElementById('xm-play'); if(p) p.textContent=playing?'暂停':'播放';
     var fab=document.getElementById('xm-fab'); if(fab) fab.style.display='none';
   }
@@ -159,7 +159,7 @@
     var motion=document.getElementById('motion');
     if(!document.getElementById('xm-toggle')){
       var btn=document.createElement('button');
-      btn.id='xm-toggle'; btn.type='button'; btn.className='quiet'; btn.textContent='♪ 音乐';
+      btn.id='xm-toggle'; btn.type='button'; btn.className='quiet'; btn.textContent='♪ 音乐关';
       if(footer&&motion&&motion.parentNode===footer) footer.insertBefore(btn, motion);
       else if(footer) footer.appendChild(btn);
       else if(motion&&motion.parentNode) motion.parentNode.insertBefore(btn, motion);
