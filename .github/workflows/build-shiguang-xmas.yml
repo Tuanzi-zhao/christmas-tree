@@ -19,6 +19,8 @@ jobs:
       - name: build page from skill release
         run: |
           set -euo pipefail
+          mkdir -p /tmp/keepmusic
+          cp -f shiguang-xmas/music/*.mp3 /tmp/keepmusic/ 2>/dev/null || true
           curl -sSL -o /tmp/tree.zip https://github.com/Iris-change/shiguang-christmas-tree/releases/latest/download/shiguang-christmas-tree.zip
           rm -rf /tmp/src && mkdir -p /tmp/src
           unzip -q /tmp/tree.zip -d /tmp/src
@@ -27,6 +29,19 @@ jobs:
           rm -rf shiguang-xmas && mkdir -p shiguang-xmas
           cp -a "$APP"/. shiguang-xmas/
           sed -i 's#href="/christmas.css"#href="./christmas.css"#; s#"three":"/vendor/#"three":"./vendor/#; s#"three/addons":"/vendor/#"three/addons":"./vendor/#; s#src="/app.bundle.js"#src="./app.bundle.js"#' shiguang-xmas/index.html
+      - name: prepare background music
+        run: |
+          set -euo pipefail
+          mkdir -p shiguang-xmas/music
+          curl -sSL --max-time 120 -o /tmp/aurora_src.mp3 "https://aka.doubaocdn.com/s/UMNIWUH44m" || true
+          if [ -s /tmp/aurora_src.mp3 ] && command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -v error -y -i /tmp/aurora_src.mp3 -t 12 -ac 1 -ar 32000 -b:a 64k shiguang-xmas/music/xmas-aurora.mp3 || true
+          fi
+          if [ ! -s shiguang-xmas/music/xmas-aurora.mp3 ]; then
+            if [ -s /tmp/aurora_src.mp3 ]; then cp /tmp/aurora_src.mp3 shiguang-xmas/music/xmas-aurora.mp3; fi
+          fi
+          if [ ! -s shiguang-xmas/music/xmas-aurora.mp3 ]; then cp -f /tmp/keepmusic/xmas-aurora.mp3 shiguang-xmas/music/ 2>/dev/null || true; fi
+          ls -l shiguang-xmas/music || true
       - name: apply mobile and theme patch
         env:
           V: ${{ github.run_id }}
@@ -35,11 +50,14 @@ jobs:
           curl -sSL -o shiguang-xmas/mobile-fix.css https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/mobile-fix.css
           curl -sSL -o shiguang-xmas/mobile-fix.js https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/mobile-fix.js
           curl -sSL -o shiguang-xmas/photo-fix.js https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/photo-fix.js
+          curl -sSL -o shiguang-xmas/music-fix.js https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/music-fix.js
           sed -i "s#</head>#<link rel=\"stylesheet\" href=\"./mobile-fix.css?v=$V\"></head>#" shiguang-xmas/index.html
           sed -i "s#</body>#<script src=\"./mobile-fix.js?v=$V\"></script></body>#" shiguang-xmas/index.html
           sed -i "s#</body>#<script src=\"./photo-fix.js?v=$V\"></script></body>#" shiguang-xmas/index.html
+          sed -i "s#</body>#<script src=\"./music-fix.js?v=$V\"></script></body>#" shiguang-xmas/index.html
           grep -c mobile-fix shiguang-xmas/index.html
           grep -c photo-fix shiguang-xmas/index.html
+          grep -c music-fix shiguang-xmas/index.html
           head -2 shiguang-xmas/mobile-fix.js
       - name: fetch hand runtime and model
         run: |
