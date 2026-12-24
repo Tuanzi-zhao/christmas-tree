@@ -1,4 +1,3 @@
-/* photo-fix: merge uploads by filename, ball count follows photos */
 (function(){
   var MAXSIDE=window.matchMedia('(max-width:700px)').matches?1600:2048;
   var cache=[], curN=0, manual=false;
@@ -63,21 +62,32 @@
     if(over) msg+=(msg?'；':'')+'最多放 21 张，多出的 '+over+' 张没有导入';
     if(msg) tip(msg);
   },true);
-  setInterval(function(){
-    if(manual) return;
+  var appliedN=-1, retryTimer=null;
+  function applyCount(n){
+    if(!n||manual) return;
     var s=document.getElementById('fx-photo-count'); if(!s) return;
     if(s.max!=='200') s.max='200';
-    var n=curN||cache.length;
-    if(n&&s.value!==String(n)){
-      s.value=String(n);
-      s.dispatchEvent(new Event('input',{bubbles:true}));
-      s.dispatchEvent(new Event('change',{bubbles:true}));
-    }
     if(!s.__wm){
       s.__wm=1;
       ['pointerdown','touchstart','keydown'].forEach(function(ev){ s.addEventListener(ev,function(){ manual=true; },{passive:true}); });
     }
-  },400);
+    if(appliedN===n) return;
+    appliedN=n;
+    if(s.value===String(n)) return;
+    s.value=String(n);
+    s.dispatchEvent(new Event('input',{bubbles:true}));
+    s.dispatchEvent(new Event('change',{bubbles:true}));
+    clearTimeout(retryTimer);
+    retryTimer=setTimeout(function(){
+      var t=document.getElementById('fx-photo-count');
+      if(t&&!manual&&t.value!==String(n)){
+        t.value=String(n);
+        t.dispatchEvent(new Event('input',{bubbles:true}));
+        t.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+    },1500);
+  }
+  setInterval(function(){ applyCount(curN||cache.length); },400);
   load();
   document.addEventListener('DOMContentLoaded',load);
 })();
