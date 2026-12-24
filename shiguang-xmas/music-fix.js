@@ -29,11 +29,22 @@
     tx.oncomplete=function(){ res(); }; tx.onerror=function(){ rej(tx.error); }; }); }); }
 
   function stop(){
-    playing=false;
+    playing=false; hint(false);
     if(audioEl){ try{ audioEl.pause(); }catch(e){} }
     paint();
   }
+  function hint(on){
+    var h=document.getElementById('xm-hint');
+    if(!on){ if(h&&h.parentNode) h.parentNode.removeChild(h); return; }
+    if(h) return;
+    h=document.createElement('div'); h.id='xm-hint';
+    h.style.cssText='position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:78;padding:8px 14px;border-radius:999px;background:rgba(18,18,18,.92);border:1px solid rgba(240,217,168,.42);color:#f0d9a8;font-size:11.5px;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.45)';
+    h.textContent='轻触屏幕 开启圣诞音乐';
+    document.body.appendChild(h);
+    setTimeout(function(){ if(h.parentNode&&!playing) h.style.opacity='.5'; },6000);
+  }
   function paint(){
+    if(playing) hint(false);
     var b=document.getElementById('xm-toggle');
     if(b){ var t=playing?'♪ 音乐开':'♪ 音乐关'; if(b.textContent!==t) b.textContent=t; b.classList.toggle('on',playing); b.setAttribute('aria-pressed',playing?'true':'false'); }
     var p=document.getElementById('xm-play'); if(p) p.textContent=playing?'暂停':'播放';
@@ -66,23 +77,20 @@
       if(pr&&pr.catch) pr.catch(function(){
         playing=false; paint();
         armGesture();
+        hint(true);
         if(!silent) toast('点一下页面就能播放音乐');
       });
     }
   }
-  var armed=false;
+  var armed=false, EVS=['pointerdown','touchstart','touchend','click','keydown'];
   function armGesture(){
     if(armed) return; armed=true;
+    function off(){ EVS.forEach(function(ev){ document.removeEventListener(ev,kick,true); }); armed=false; }
     function kick(){
-      document.removeEventListener('pointerdown',kick,true);
-      document.removeEventListener('touchstart',kick,true);
-      document.removeEventListener('keydown',kick,true);
-      armed=false;
+      off();
       if(!playing&&curId&&curId!=='off') start(curId,true);
     }
-    document.addEventListener('pointerdown',kick,true);
-    document.addEventListener('touchstart',kick,true);
-    document.addEventListener('keydown',kick,true);
+    EVS.forEach(function(ev){ document.addEventListener(ev,kick,true); });
   }
   function setVol(v){
     vol=Math.max(0,Math.min(1,v)); ss(LSVOL,String(vol));
