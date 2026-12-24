@@ -33,6 +33,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p shiguang-xmas/music
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get -yqq update >/dev/null 2>&1 || true
+            sudo apt-get -yqq install ffmpeg >/dev/null 2>&1 || true
+          fi
+          command -v ffmpeg || echo "no ffmpeg"
           curl -sSL --max-time 120 -o /tmp/aurora_src.mp3 "https://aka.doubaocdn.com/s/UMNIWUH44m" || true
           if [ -s /tmp/aurora_src.mp3 ] && command -v ffmpeg >/dev/null 2>&1; then
             ffmpeg -v error -y -i /tmp/aurora_src.mp3 -t 21 -ac 1 -ar 44100 -b:a 96k shiguang-xmas/music/xmas-aurora.mp3 || true
@@ -41,6 +46,14 @@ jobs:
             if [ -s /tmp/aurora_src.mp3 ]; then cp /tmp/aurora_src.mp3 shiguang-xmas/music/xmas-aurora.mp3; fi
           fi
           if [ ! -s shiguang-xmas/music/xmas-aurora.mp3 ]; then cp -f /tmp/keepmusic/xmas-aurora.mp3 shiguang-xmas/music/ 2>/dev/null || true; fi
+          curl -sSL --max-time 180 -o /tmp/deck_src.mp3 "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Deck%20the%20Halls%20B.mp3" || true
+          if [ -s /tmp/deck_src.mp3 ] && command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -v error -y -ss 1.5 -t 20 -i /tmp/deck_src.mp3 -ac 1 -ar 44100 -b:a 96k -af "afade=t=in:st=0:d=0.4,afade=t=out:st=18.8:d=1.2" shiguang-xmas/music/xmas-deck.mp3 || true
+          fi
+          if [ ! -s shiguang-xmas/music/xmas-deck.mp3 ]; then
+            if [ -s /tmp/deck_src.mp3 ]; then cp /tmp/deck_src.mp3 shiguang-xmas/music/xmas-deck.mp3; fi
+          fi
+          if [ ! -s shiguang-xmas/music/xmas-deck.mp3 ]; then cp -f /tmp/keepmusic/xmas-deck.mp3 shiguang-xmas/music/ 2>/dev/null || true; fi
           ls -l shiguang-xmas/music || true
       - name: apply mobile and theme patch
         env:
@@ -51,8 +64,7 @@ jobs:
           curl -sSL -o shiguang-xmas/mobile-fix.js https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/mobile-fix.js
           curl -sSL -o shiguang-xmas/photo-fix.js https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/photo-fix.js
           curl -sSL -o shiguang-xmas/music-fix.js https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/music-fix.js
-          test -s shiguang-xmas/music-fix.js
-          head -1 shiguang-xmas/music-fix.js
+          grep -q xmas-deck shiguang-xmas/music-fix.js
           sed -i "s#</head>#<link rel=\"stylesheet\" href=\"./mobile-fix.css?v=$V\"></head>#" shiguang-xmas/index.html
           sed -i "s#</body>#<script src=\"./mobile-fix.js?v=$V\"></script></body>#" shiguang-xmas/index.html
           sed -i "s#</body>#<script src=\"./photo-fix.js?v=$V\"></script></body>#" shiguang-xmas/index.html
@@ -60,7 +72,6 @@ jobs:
           grep -c mobile-fix shiguang-xmas/index.html
           grep -c photo-fix shiguang-xmas/index.html
           grep -c music-fix shiguang-xmas/index.html
-          head -2 shiguang-xmas/mobile-fix.js
       - name: fetch hand runtime and model
         run: |
           set -euo pipefail
