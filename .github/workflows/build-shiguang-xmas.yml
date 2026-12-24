@@ -35,7 +35,7 @@ jobs:
           mkdir -p shiguang-xmas/music
           curl -sSL --max-time 120 -o /tmp/aurora_src.mp3 "https://aka.doubaocdn.com/s/UMNIWUH44m" || true
           if [ -s /tmp/aurora_src.mp3 ] && command -v ffmpeg >/dev/null 2>&1; then
-            ffmpeg -v error -y -i /tmp/aurora_src.mp3 -t 12 -ac 1 -ar 32000 -b:a 64k shiguang-xmas/music/xmas-aurora.mp3 || true
+            ffmpeg -v error -y -i /tmp/aurora_src.mp3 -t 21 -ac 1 -ar 44100 -b:a 96k shiguang-xmas/music/xmas-aurora.mp3 || true
           fi
           if [ ! -s shiguang-xmas/music/xmas-aurora.mp3 ]; then
             if [ -s /tmp/aurora_src.mp3 ]; then cp /tmp/aurora_src.mp3 shiguang-xmas/music/xmas-aurora.mp3; fi
@@ -50,9 +50,9 @@ jobs:
           curl -sSL -o shiguang-xmas/mobile-fix.css https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/mobile-fix.css
           curl -sSL -o shiguang-xmas/mobile-fix.js https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/mobile-fix.js
           curl -sSL -o shiguang-xmas/photo-fix.js https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/photo-fix.js
-          curl -sSL -o /tmp/musicfix.b64 https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/music-fix.b64
-          base64 -d /tmp/musicfix.b64 | gunzip > shiguang-xmas/music-fix.js
+          curl -sSL -o shiguang-xmas/music-fix.js https://raw.githubusercontent.com/Tuanzi-zhao/christmas-tree/main/.xmas/music-fix.js
           test -s shiguang-xmas/music-fix.js
+          head -1 shiguang-xmas/music-fix.js
           sed -i "s#</head>#<link rel=\"stylesheet\" href=\"./mobile-fix.css?v=$V\"></head>#" shiguang-xmas/index.html
           sed -i "s#</body>#<script src=\"./mobile-fix.js?v=$V\"></script></body>#" shiguang-xmas/index.html
           sed -i "s#</body>#<script src=\"./photo-fix.js?v=$V\"></script></body>#" shiguang-xmas/index.html
