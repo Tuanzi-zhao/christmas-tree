@@ -169,49 +169,101 @@
     }
     toast('照片已清空，树上金色框是示例卡位，放入新照片即替换');
   }
-  // 双击某张照片删除：顺序列表缩略图 / 查看大图弹窗均可
-  function bindDoubleDelete(){
+
+  // 照片顺序列表：勾选 + 批量删除（查看大图弹窗不提供删除）
+  var selNames={}, selTimer=null, selArmed=false;
+  function realNameSet(){
+    return idbGetAll().then(function(rows){
+      var m={}; rows.forEach(function(r){ m[r.name||'']=1; }); return m;
+    });
+  }
+  function refreshSelectedBtn(btn){
+    if(!btn) return;
+    var n=Object.keys(selNames).length;
+    if(!selArmed) btn.textContent=n?('删除所选（'+n+' 张）'):'删除所选';
+    btn.style.opacity=n?'1':'.45';
+  }
+  function ensureSelectedBtn(){
+    var drawer=document.getElementById('settings-drawer');
+    if(!drawer) return null;
+    var b=drawer.querySelector('.xmas-delete-selected');
+    if(b) return b;
+    b=document.createElement('button');
+    b.type='button'; b.className='xmas-delete-selected';
+    b.style.cssText='margin:6px 0 4px;padding:6px 10px;font-size:11.5px;border-radius:8px;border:1px solid rgba(233,225,205,.28);background:transparent;color:rgba(233,225,205,.85);cursor:pointer';
+    var clear=drawer.querySelector('.xmas-clear-photos');
+    if(clear&&clear.nextSibling) drawer.insertBefore(b,clear.nextSibling); else drawer.appendChild(b);
+    b.addEventListener('click',function(e){
+      e.preventDefault(); e.stopPropagation();
+      var n=Object.keys(selNames).length;
+      if(!n){ toast('先勾选要删除的照片'); return; }
+      if(!selArmed){
+        selArmed=true;
+        b.textContent='再点一次删除 '+n+' 张（不可恢复）';
+        b.style.borderColor='rgba(226,120,120,.75)'; b.style.color='#f0a8a8';
+        clearTimeout(selTimer); selTimer=setTimeout(disarmSel,4000);
+        return;
+      }
+      clearTimeout(selTimer); doDeleteSelected();
+    });
+    refreshSelectedBtn(b);
+    return b;
+  }
+  function disarmSel(){
+    selArmed=false;
+    var b=document.querySelector('.xmas-delete-selected');
+    if(b){ b.style.borderColor='rgba(233,225,205,.28)'; b.style.color='rgba(233,225,205,.85)'; }
+    refreshSelectedBtn(b);
+  }
+  function ensureBatchDelete(){
     var ol=document.getElementById('photo-order-list');
-    if(ol&&!ol.__ddBound){
-      ol.__ddBound=1;
-      ol.addEventListener('dblclick',function(e){
-        if(e.target.closest&&e.target.closest('select,button')) return;
-        var li=e.target.closest?e.target.closest('li'):null;
-        if(!li) return;
+    var btn=ensureSelectedBtn();
+    if(!ol){ refreshSelectedBtn(btn); return; }
+    realNameSet().then(function(real){
+      var lis=[].slice.call(ol.children);
+      lis.forEach(function(li){
         var sp=li.querySelector('span');
         var name=sp?sp.textContent.trim():'';
-        if(name) deletePhotoOne(name);
+        if(!real[name]) return; // 示例卡位不加勾选框
+        li.style.gridTemplateColumns='auto 34px minmax(0,1fr) auto';
+        var cb=li.querySelector('.xmas-photo-check');
+        if(!cb){
+          cb=document.createElement('input');
+          cb.type='checkbox'; cb.className='xmas-photo-check';
+          cb.style.cssText='width:16px;height:16px;accent-color:#c9aa70;cursor:pointer;margin:0';
+          cb.addEventListener('change',function(){
+            if(cb.checked) selNames[name]=1; else delete selNames[name];
+            refreshSelectedBtn(btn);
+          });
+          li.insertBefore(cb,li.firstChild);
+        }
+        cb.dataset.name=name;
+        cb.checked=!!selNames[name];
       });
-    }
-    var dg=document.getElementById('photo-dialog');
-    if(dg&&!dg.__ddBound){
-      dg.__ddBound=1;
-      dg.addEventListener('dblclick',function(e){
-        if(e.target.closest&&e.target.closest('button')) return;
-        var t=document.getElementById('photo-title');
-        var name=t?t.textContent.trim():'';
-        if(name) deletePhotoOne(name);
-      });
-    }
+      refreshSelectedBtn(btn);
+    }).catch(function(){});
   }
-  function deletePhotoOne(name){
-    if(!name) return;
+  function doDeleteSelected(){
+    var names=Object.keys(selNames);
+    if(!names.length) return;
+    var set={}; names.forEach(function(n){ set[n]=1; });
     idbGetAll().then(function(rows){
-      var hit=rows.some(function(r){ return (r.name||'')===name; });
-      if(!hit){ toast('未找到这张照片，未删除'); return; }
-      var rest=[];
-      rows.forEach(function(r){ if((r.name||'')!==name) rest.push({i:rest.length, name:r.name, type:r.type, blob:r.blob}); });
+      var rest=[], removed=0;
+      rows.forEach(function(r){
+        if(set[r.name||'']){ removed++; return; }
+        rest.push({i:rest.length, name:r.name, type:r.type, blob:r.blob});
+      });
       return idbPutAll(rest).then(function(){
-        try{ ssSet('xmas-deleted-name',name); }catch(err){}
+        try{ ssSet('xmas-deleted-count',String(removed)); }catch(err){}
         try{ var inp=document.getElementById('photos'); if(inp) inp.value=''; }catch(err){}
         location.reload();
       });
     }).catch(function(){});
   }
   function afterDelete(){
-    var name=ssGet('xmas-deleted-name');
-    if(!name) return;
-    ssSet('xmas-deleted-name','');
+    var n=parseInt(ssGet('xmas-deleted-count')||'0',10);
+    if(!n) return;
+    ssSet('xmas-deleted-count','');
     idbGetAll().then(function(rows){
       if(!rows.length){
         var s=document.getElementById('fx-photo-count');
@@ -219,9 +271,9 @@
         try{ manualBall=true; targetN=1; }catch(e){}
         toast('照片已全部清空，树上金色框是示例卡位');
       }else{
-        toast('已删除 '+name);
+        toast('已删除 '+n+' 张，剩余 '+rows.length+' 张');
       }
-    }).catch(function(){ toast('已删除 '+name); });
+    }).catch(function(){ toast('已删除 '+n+' 张'); });
   }
 
 
@@ -507,7 +559,7 @@
   var tries=0, themeToastDone=false;
   var t=setInterval(function(){
     tuneThreshold();
-    injectClearBtn(); afterClear(); bindDoubleDelete(); afterDelete();
+    injectClearBtn(); afterClear(); ensureBatchDelete(); afterDelete();
     ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos(); hideShortcuts(); if(tries>20) slowHint();
     watchCamera();
     if(tries>6) restorePhotos();
