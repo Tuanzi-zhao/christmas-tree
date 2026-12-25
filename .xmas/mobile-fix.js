@@ -71,14 +71,18 @@
 
   function injectUpload(){
     var drawer=document.getElementById('settings-drawer');
+    var panel=document.getElementById('photo-order-settings');
     var input=document.getElementById('photos');
-    if(!drawer||!input) return;
-    if(drawer.querySelector('.upload-in-drawer')) return;
+    if(!drawer||!panel||!input) return;
+    if(panel.querySelector('.upload-in-drawer')) return;
+    var list=panel.querySelector('#photo-order-list');
     var lab=document.createElement('label');
     lab.className='upload-in-drawer';
     lab.setAttribute('for','photos');
     lab.textContent='＋ 放入我的照片';
-    drawer.insertBefore(lab, drawer.firstChild);
+    var actions=document.createElement('div'); actions.className='xmas-photo-actions';
+    if(list){ panel.insertBefore(lab,list); panel.insertBefore(actions,list); }
+    else{ panel.appendChild(lab); panel.appendChild(actions); }
   }
   var THEMES=[['classic','经典松绿'],['ice','冰雪星蓝'],['rose','樱花粉金'],['champagne','鎏金星夜']];
   function injectThemePicker(){
@@ -98,7 +102,7 @@
       row.appendChild(btn);
     });
     box.appendChild(ttl); box.appendChild(row);
-    var anchor=drawer.querySelector('.upload-in-drawer');
+    var anchor=drawer.querySelector('#photo-order-settings');
     if(anchor&&anchor.nextSibling) drawer.insertBefore(box,anchor.nextSibling); else drawer.appendChild(box);
   }
   function ensureHint(){
@@ -114,13 +118,14 @@
   }
   function injectClearBtn(){
     var drawer=document.getElementById('settings-drawer');
-    var anchor=document.querySelector('.upload-in-drawer');
-    if(!drawer||!anchor) return;
-    if(drawer.querySelector('.xmas-clear-photos')) return;
+    var panel=document.getElementById('photo-order-settings');
+    var actions=panel&&panel.querySelector('.xmas-photo-actions');
+    if(!drawer||!panel||!actions) return;
+    if(panel.querySelector('.xmas-clear-photos')) return;
     var b=document.createElement('button');
     b.type='button';
     b.className='xmas-clear-photos';
-    b.style.cssText='margin:6px 0 4px;padding:6px 10px;font-size:11.5px;border-radius:8px;border:1px solid rgba(233,225,205,.28);background:transparent;color:rgba(233,225,205,.85);cursor:pointer';
+    b.style.cssText='flex:1;margin:0;padding:8px 10px;font-size:11.5px;border-radius:8px;border:1px solid rgba(233,225,205,.28);background:transparent;color:rgba(233,225,205,.85);cursor:pointer';
     b.textContent='清空照片';
     var armed=false, timer=null;
     function disarm(){
@@ -156,7 +161,7 @@
         r.onerror=reset;
       }catch(err){ reset(); }
     });
-    if(anchor.parentNode) anchor.parentNode.insertBefore(b, anchor.nextSibling);
+    actions.appendChild(b);
   }
   function afterClear(){
     if(ssGet('xmas-clear-done')!=='1') return;
@@ -185,15 +190,15 @@
     btn.style.opacity=n?'1':'.45';
   }
   function ensureSelectedBtn(){
-    var drawer=document.getElementById('settings-drawer');
-    if(!drawer) return null;
-    var b=drawer.querySelector('.xmas-delete-selected');
+    var panel=document.getElementById('photo-order-settings');
+    var actions=panel&&panel.querySelector('.xmas-photo-actions');
+    if(!panel||!actions) return null;
+    var b=actions.querySelector('.xmas-delete-selected');
     if(b) return b;
     b=document.createElement('button');
     b.type='button'; b.className='xmas-delete-selected';
-    b.style.cssText='margin:6px 0 4px;padding:6px 10px;font-size:11.5px;border-radius:8px;border:1px solid rgba(233,225,205,.28);background:transparent;color:rgba(233,225,205,.85);cursor:pointer';
-    var clear=drawer.querySelector('.xmas-clear-photos');
-    if(clear&&clear.nextSibling) drawer.insertBefore(b,clear.nextSibling); else drawer.appendChild(b);
+    b.style.cssText='flex:1;margin:0;padding:8px 10px;font-size:11.5px;border-radius:8px;border:1px solid rgba(233,225,205,.28);background:transparent;color:rgba(233,225,205,.85);cursor:pointer';
+    actions.appendChild(b);
     b.addEventListener('click',function(e){
       e.preventDefault(); e.stopPropagation();
       var n=Object.keys(selNames).length;
