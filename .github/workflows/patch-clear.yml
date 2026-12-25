@@ -4,9 +4,11 @@ on:
   push:
     paths:
       - '.xmas/mobile-fix.js'
+      - '.xmas/mobile-fix.css'
       - '.github/workflows/patch-clear.yml'
       - '.github/scripts/patch_batch.py'
       - '.github/scripts/patch_batch2.py'
+      - '.github/scripts/patch_panel.py'
   workflow_dispatch:
 
 permissions:
@@ -23,10 +25,11 @@ jobs:
           python3 .github/scripts/patch_clear.py
           python3 .github/scripts/patch_batch.py
           python3 .github/scripts/patch_batch2.py
+          python3 .github/scripts/patch_panel.py
           git config user.name "xmas-bot"
           git config user.email "xmas-bot@users.noreply.github.com"
-          git add .xmas/mobile-fix.js
-          git commit -m "fix(photos): 勾选框注入稳健化（缓存+MutationObserver），避免列表重建后勾选框消失"
+          git add .xmas/mobile-fix.js .xmas/mobile-fix.css
+          git commit -m "fix(photos): 上传/清空/删除所选按钮收进照片顺序面板"
           git push
       - name: trigger build (GITHUB_TOKEN push does not start workflows)
         env:
