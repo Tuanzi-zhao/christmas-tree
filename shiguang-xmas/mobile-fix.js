@@ -171,11 +171,12 @@
   }
 
   // 照片顺序列表：勾选 + 批量删除（查看大图弹窗不提供删除）
-  var selNames={}, selTimer=null, selArmed=false;
+  var selNames={}, selTimer=null, selArmed=false, cachedReal={}, realBound=false;
   function realNameSet(){
     return idbGetAll().then(function(rows){
-      var m={}; rows.forEach(function(r){ m[r.name||'']=1; }); return m;
-    });
+      var m={}; rows.forEach(function(r){ m[r.name||'']=1; });
+      cachedReal=m; return m;
+    }).catch(function(){ return cachedReal; });
   }
   function refreshSelectedBtn(btn){
     if(!btn) return;
@@ -219,29 +220,33 @@
     var ol=document.getElementById('photo-order-list');
     var btn=ensureSelectedBtn();
     if(!ol){ refreshSelectedBtn(btn); return; }
-    realNameSet().then(function(real){
-      var lis=[].slice.call(ol.children);
-      lis.forEach(function(li){
-        var sp=li.querySelector('span');
-        var name=sp?sp.textContent.trim():'';
-        if(!real[name]) return; // 示例卡位不加勾选框
-        li.style.gridTemplateColumns='auto 34px minmax(0,1fr) auto';
-        var cb=li.querySelector('.xmas-photo-check');
-        if(!cb){
-          cb=document.createElement('input');
-          cb.type='checkbox'; cb.className='xmas-photo-check';
-          cb.style.cssText='width:16px;height:16px;accent-color:#c9aa70;cursor:pointer;margin:0';
-          cb.addEventListener('change',function(){
-            if(cb.checked) selNames[name]=1; else delete selNames[name];
-            refreshSelectedBtn(btn);
-          });
-          li.insertBefore(cb,li.firstChild);
-        }
-        cb.dataset.name=name;
-        cb.checked=!!selNames[name];
-      });
-      refreshSelectedBtn(btn);
-    }).catch(function(){});
+    var lis=[].slice.call(ol.children);
+    lis.forEach(function(li){
+      var sp=li.querySelector('span');
+      var name=sp?sp.textContent.trim():'';
+      var hasImg=!!li.querySelector('img');
+      if(!hasImg) return; // 示例卡位（无缩略图）不加勾选框
+      li.style.gridTemplateColumns='auto 34px minmax(0,1fr) auto';
+      var cb=li.querySelector('.xmas-photo-check');
+      if(!cb){
+        cb=document.createElement('input');
+        cb.type='checkbox'; cb.className='xmas-photo-check';
+        cb.style.cssText='width:16px;height:16px;accent-color:#c9aa70;cursor:pointer;margin:0';
+        cb.addEventListener('change',function(){
+          if(cb.checked) selNames[name]=1; else delete selNames[name];
+          refreshSelectedBtn(btn);
+        });
+        li.insertBefore(cb,li.firstChild);
+      }
+      cb.dataset.name=name;
+      cb.checked=!!selNames[name];
+    });
+    refreshSelectedBtn(btn);
+    if(!realBound){
+      realBound=true;
+      new MutationObserver(function(){ ensureBatchDelete(); }).observe(ol,{childList:true,subtree:true});
+    }
+    realNameSet(); // 后台刷新真实名缓存，失败回退缓存，不影响本轮注入
   }
   function doDeleteSelected(){
     var names=Object.keys(selNames);
