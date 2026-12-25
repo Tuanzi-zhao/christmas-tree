@@ -42,18 +42,45 @@ NEW_FN = """  function ensureBatchDelete(){
     }
   }"""
 
+NEW_DEL = """  function getAllRowsRetry(retry){
+    return idbGetAll().then(function(rows){
+      if(rows.length || retry<=0) return rows;
+      return new Promise(function(res){ setTimeout(function(){ getAllRowsRetry(retry-1).then(res); },300); });
+    });
+  }
+  function doDeleteSelected(){
+    var names=Object.keys(selNames);
+    if(!names.length) return;
+    var set={}; names.forEach(function(n){ set[n]=1; });
+    getAllRowsRetry(3).then(function(rows){
+      if(!rows.length){ toast('照片读取中，请稍后再试'); return; } // 防 IDB 竞争空读导致误清空
+      var rest=[], removed=0;
+      rows.forEach(function(r){
+        if(set[r.name||'']){ removed++; return; }
+        rest.push({i:rest.length, name:r.name, type:r.type, blob:r.blob});
+      });
+      return idbPutAll(rest).then(function(){
+        try{ ssSet('xmas-deleted-count',String(removed)); }catch(err){}
+        try{ var inp=document.getElementById('photos'); if(inp) inp.value=''; }catch(err){}
+        location.reload();
+      });
+    }).catch(function(){});
+  }"""
+
 def main():
     s = io.open(PATH, encoding='utf-8').read()
-    if 'realKnown' not in s:
-        print('already patched (no realKnown)'); return 0
-    pat = r"  function ensureBatchDelete\(\)\{.*?\n  \}"
-    s2, n = re.subn(pat, NEW_FN, s, flags=re.S)
-    if n != 1:
-        print('fn replace count =', n); return 1
-    if 'realKnown' in s2:
-        print('verify: realKnown still present'); return 1
-    io.open(PATH, 'w', encoding='utf-8').write(s2)
-    print('patched ok, size', len(s2)); return 0
+    if 'getAllRowsRetry' in s and 'isPlaceholder' in s:
+        print('already patched'); return 0
+    if 'isPlaceholder' not in s:
+        s, n1 = re.subn(r"  function ensureBatchDelete\(\)\{.*?\n  \}", NEW_FN, s, flags=re.S)
+        if n1 != 1:
+            print('fn replace count =', n1); return 1
+    if 'getAllRowsRetry' not in s:
+        s, n2 = re.subn(r"  function doDeleteSelected\(\)\{.*?\n  \}", NEW_DEL, s, flags=re.S)
+        if n2 != 1:
+            print('del replace count =', n2); return 1
+    io.open(PATH, 'w', encoding='utf-8').write(s)
+    print('patched ok, size', len(s)); return 0
 
 if __name__ == '__main__':
     sys.exit(main())
