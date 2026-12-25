@@ -13,6 +13,7 @@
   cursor: pointer; text-align: center; user-select: none;
 }
 .upload-in-drawer:active{ transform: scale(.985); }
+.xmas-photo-actions{ display:flex; gap:8px; margin:2px 0 12px; }
 #xmas-dl{
   left: 40px !important; right: auto !important; bottom: 12px !important;
   width: 166px !important; max-width: calc(100vw - 108px) !important;
