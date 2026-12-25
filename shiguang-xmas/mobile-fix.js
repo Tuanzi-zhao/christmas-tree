@@ -112,6 +112,64 @@
     document.addEventListener('click',function(){t.classList.remove('on');});
     document.body.appendChild(d); document.body.appendChild(t);
   }
+  function injectClearBtn(){
+    var drawer=document.getElementById('settings-drawer');
+    var anchor=document.querySelector('.upload-in-drawer');
+    if(!drawer||!anchor) return;
+    if(drawer.querySelector('.xmas-clear-photos')) return;
+    var b=document.createElement('button');
+    b.type='button';
+    b.className='xmas-clear-photos';
+    b.style.cssText='margin:6px 0 4px;padding:6px 10px;font-size:11.5px;border-radius:8px;border:1px solid rgba(233,225,205,.28);background:transparent;color:rgba(233,225,205,.85);cursor:pointer';
+    b.textContent='清空照片';
+    var armed=false, timer=null;
+    function disarm(){
+      armed=false; b.textContent='清空照片';
+      b.style.borderColor='rgba(233,225,205,.28)'; b.style.color='rgba(233,225,205,.85)';
+    }
+    b.addEventListener('click',function(e){
+      e.preventDefault(); e.stopPropagation();
+      if(!armed){
+        armed=true; b.textContent='再点一次清空（不可恢复）';
+        b.style.borderColor='rgba(226,120,120,.75)'; b.style.color='#f0a8a8';
+        clearTimeout(timer); timer=setTimeout(disarm,4000);
+        return;
+      }
+      clearTimeout(timer);
+      b.textContent='正在清空…';
+      try{ ssSet('xmas-clear-done','1'); }catch(err){}
+      function reset(){
+        try{ var inp=document.getElementById('photos'); if(inp) inp.value=''; }catch(err){}
+        location.reload();
+      }
+      try{
+        var r=indexedDB.open('xmas-photos-v1',1);
+        r.onupgradeneeded=function(){ if(!r.result.objectStoreNames.contains('photos')) r.result.createObjectStore('photos',{keyPath:'i'}); };
+        r.onsuccess=function(){
+          try{
+            var db=r.result;
+            var tx=db.transaction('photos','readwrite');
+            tx.objectStore('photos').clear();
+            tx.oncomplete=reset; tx.onerror=reset;
+          }catch(err){ reset(); }
+        };
+        r.onerror=reset;
+      }catch(err){ reset(); }
+    });
+    if(anchor.parentNode) anchor.parentNode.insertBefore(b, anchor.nextSibling);
+  }
+  function afterClear(){
+    if(ssGet('xmas-clear-done')!=='1') return;
+    ssSet('xmas-clear-done','');
+    var s=document.getElementById('fx-photo-count');
+    if(s){
+      s.value='1';
+      s.dispatchEvent(new Event('input',{bubbles:true}));
+      s.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    toast('照片已清空，树上金色框是示例卡位，放入新照片即替换');
+  }
+
   var lastN=0;
   function showAllPhotos(){
     var st=document.getElementById('photo-status');
@@ -394,6 +452,7 @@
   var tries=0, themeToastDone=false;
   var t=setInterval(function(){
     tuneThreshold();
+    injectClearBtn(); afterClear();
     ensureStyle(); injectUpload(); injectThemePicker(); ensureHint(); showAllPhotos(); hideShortcuts(); if(tries>20) slowHint();
     watchCamera();
     if(tries>6) restorePhotos();
