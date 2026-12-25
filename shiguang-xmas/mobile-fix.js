@@ -255,11 +255,18 @@
       new MutationObserver(function(){ ensureBatchDelete(); }).observe(ol,{childList:true,subtree:true});
     }
   }
+  function getAllRowsRetry(retry){
+    return idbGetAll().then(function(rows){
+      if(rows.length || retry<=0) return rows;
+      return new Promise(function(res){ setTimeout(function(){ getAllRowsRetry(retry-1).then(res); },300); });
+    });
+  }
   function doDeleteSelected(){
     var names=Object.keys(selNames);
     if(!names.length) return;
     var set={}; names.forEach(function(n){ set[n]=1; });
-    idbGetAll().then(function(rows){
+    getAllRowsRetry(3).then(function(rows){
+      if(!rows.length){ toast('照片读取中，请稍后再试'); return; } // 防 IDB 竞争空读导致误清空
       var rest=[], removed=0;
       rows.forEach(function(r){
         if(set[r.name||'']){ removed++; return; }
