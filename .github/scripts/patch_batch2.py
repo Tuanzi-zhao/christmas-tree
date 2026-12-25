@@ -16,8 +16,7 @@ NEW_FN = """  function ensureBatchDelete(){
         var src=img?img.src:'';
         var isPlaceholder=src.indexOf('data:image/png')===0; // 示例卡位为内置 PNG 占位图
         var cb=li.querySelector('.xmas-photo-check');
-        var realKnown=Object.keys(real).length>0;
-        if(isPlaceholder || (realKnown && !real[name])){ // 示例卡位不加勾选框，已误加的移除
+        if(isPlaceholder){ // 示例卡位不加勾选框，已误加的移除
           if(cb) cb.parentNode.removeChild(cb);
           return;
         }
@@ -45,14 +44,14 @@ NEW_FN = """  function ensureBatchDelete(){
 
 def main():
     s = io.open(PATH, encoding='utf-8').read()
-    if 'data:image/png' in s:
-        print('already patched'); return 0
+    if 'realKnown' not in s:
+        print('already patched (no realKnown)'); return 0
     pat = r"  function ensureBatchDelete\(\)\{.*?\n  \}"
     s2, n = re.subn(pat, NEW_FN, s, flags=re.S)
     if n != 1:
         print('fn replace count =', n); return 1
-    if 'data:image/png' not in s2:
-        print('verify marker missing'); return 1
+    if 'realKnown' in s2:
+        print('verify: realKnown still present'); return 1
     io.open(PATH, 'w', encoding='utf-8').write(s2)
     print('patched ok, size', len(s2)); return 0
 
