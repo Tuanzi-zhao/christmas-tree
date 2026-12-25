@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   patch:
@@ -23,3 +24,10 @@ jobs:
           git add .xmas/mobile-fix.js
           git commit -m "feat(photos): 设置里新增「清空照片」（二次确认，清 IDB 后刷新并归位）" || echo "no changes"
           git push
+      - name: trigger build (GITHUB_TOKEN push does not start workflows)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run build-shiguang-xmas.yml --ref main
+          sleep 5
+          gh run list --workflow=build-shiguang-xmas.yml --limit 3
