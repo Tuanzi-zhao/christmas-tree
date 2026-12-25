@@ -220,33 +220,41 @@
     var ol=document.getElementById('photo-order-list');
     var btn=ensureSelectedBtn();
     if(!ol){ refreshSelectedBtn(btn); return; }
-    var lis=[].slice.call(ol.children);
-    lis.forEach(function(li){
-      var sp=li.querySelector('span');
-      var name=sp?sp.textContent.trim():'';
-      var hasImg=!!li.querySelector('img');
-      if(!hasImg) return; // 示例卡位（无缩略图）不加勾选框
-      li.style.gridTemplateColumns='auto 34px minmax(0,1fr) auto';
-      var cb=li.querySelector('.xmas-photo-check');
-      if(!cb){
-        cb=document.createElement('input');
-        cb.type='checkbox'; cb.className='xmas-photo-check';
-        cb.style.cssText='width:16px;height:16px;accent-color:#c9aa70;cursor:pointer;margin:0';
-        cb.addEventListener('change',function(){
-          if(cb.checked) selNames[name]=1; else delete selNames[name];
-          refreshSelectedBtn(btn);
-        });
-        li.insertBefore(cb,li.firstChild);
-      }
-      cb.dataset.name=name;
-      cb.checked=!!selNames[name];
-    });
-    refreshSelectedBtn(btn);
+    realNameSet().then(function(real){
+      real=real||{};
+      var lis=[].slice.call(ol.children);
+      lis.forEach(function(li){
+        var sp=li.querySelector('span');
+        var name=sp?sp.textContent.trim():'';
+        var img=li.querySelector('img');
+        var src=img?img.src:'';
+        var isPlaceholder=src.indexOf('data:image/png')===0; // 示例卡位为内置 PNG 占位图
+        var cb=li.querySelector('.xmas-photo-check');
+        var realKnown=Object.keys(real).length>0;
+        if(isPlaceholder || (realKnown && !real[name])){ // 示例卡位不加勾选框，已误加的移除
+          if(cb) cb.parentNode.removeChild(cb);
+          return;
+        }
+        li.style.gridTemplateColumns='auto 34px minmax(0,1fr) auto';
+        if(!cb){
+          cb=document.createElement('input');
+          cb.type='checkbox'; cb.className='xmas-photo-check';
+          cb.style.cssText='width:16px;height:16px;accent-color:#c9aa70;cursor:pointer;margin:0';
+          cb.addEventListener('change',function(){
+            if(cb.checked) selNames[name]=1; else delete selNames[name];
+            refreshSelectedBtn(btn);
+          });
+          li.insertBefore(cb,li.firstChild);
+        }
+        cb.dataset.name=name;
+        cb.checked=!!selNames[name];
+      });
+      refreshSelectedBtn(btn);
+    }).catch(function(){});
     if(!realBound){
       realBound=true;
       new MutationObserver(function(){ ensureBatchDelete(); }).observe(ol,{childList:true,subtree:true});
     }
-    realNameSet(); // 后台刷新真实名缓存，失败回退缓存，不影响本轮注入
   }
   function doDeleteSelected(){
     var names=Object.keys(selNames);
