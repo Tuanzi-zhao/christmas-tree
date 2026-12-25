@@ -230,8 +230,7 @@
         var src=img?img.src:'';
         var isPlaceholder=src.indexOf('data:image/png')===0; // 示例卡位为内置 PNG 占位图
         var cb=li.querySelector('.xmas-photo-check');
-        var realKnown=Object.keys(real).length>0;
-        if(isPlaceholder || (realKnown && !real[name])){ // 示例卡位不加勾选框，已误加的移除
+        if(isPlaceholder){ // 示例卡位不加勾选框，已误加的移除
           if(cb) cb.parentNode.removeChild(cb);
           return;
         }
