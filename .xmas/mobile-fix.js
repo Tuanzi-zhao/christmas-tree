@@ -102,8 +102,7 @@
       row.appendChild(btn);
     });
     box.appendChild(ttl); box.appendChild(row);
-    var anchor=drawer.querySelector('#photo-order-settings');
-    if(anchor&&anchor.nextSibling) drawer.insertBefore(box,anchor.nextSibling); else drawer.appendChild(box);
+    if(drawer.firstChild) drawer.insertBefore(box, drawer.firstChild); else drawer.appendChild(box);
   }
   function ensureHint(){
     if(document.querySelector('.xmas-hint')) return;
